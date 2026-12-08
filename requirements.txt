@@ -1,0 +1,9 @@
+requests>=2.31
+beautifulsoup4>=4.12
+flask>=3.0
+tldextract>=5.1
+langdetect>=1.0.9
+ddgs>=9.0
+lxml>=5.0
+charset-normalizer>=3.3
+PySocks>=1.7.1
