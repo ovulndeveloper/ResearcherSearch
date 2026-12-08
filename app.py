@@ -6,6 +6,7 @@ import csv
 import io
 import json
 import os
+import sys
 
 from flask import Flask, Response, jsonify, render_template, request
 
@@ -15,10 +16,18 @@ from researcher.pipeline import JobManager
 from researcher.proxies import get_pool
 from researcher.util import now_iso, parse_host, split_domain
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FROZEN = bool(getattr(sys, "frozen", False))
+# Code and assets: the source folder, or the PyInstaller bundle when frozen.
+RESOURCE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+# Data: next to the executable so the database survives restarts when frozen.
+BASE_DIR = os.path.dirname(os.path.abspath(sys.executable)) if FROZEN else os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("RESEARCHER_DB", os.path.join(BASE_DIR, "data", "researcher.db"))
 
-app = Flask(__name__, static_folder="static", template_folder="templates")
+app = Flask(
+    __name__,
+    static_folder=os.path.join(RESOURCE_DIR, "static"),
+    template_folder=os.path.join(RESOURCE_DIR, "templates"),
+)
 app.config["JSON_SORT_KEYS"] = False
 db = Database(DB_PATH)
 jobs = JobManager(db)
@@ -614,6 +623,11 @@ if __name__ == "__main__":
         import threading
 
         threading.Thread(target=_proxy_keeper, daemon=True).start()
+    if FROZEN and os.environ.get("RESEARCHER_OPEN_BROWSER", "1") != "0":
+        import threading
+        import webbrowser
+
+        threading.Timer(1.5, lambda: webbrowser.open(f"http://{host}:{port}")).start()
     print(f"Researcher panel: http://{host}:{port}")
     print(f"Database: {DB_PATH}")
     app.run(host=host, port=port, debug=False, threaded=True)

@@ -52,9 +52,15 @@ fetches every page, extracts taglines, auto-detects categories, ranks each site
 
 <p align="center">
   <img src="docs/screenshots/discover.jpg" alt="Discover" width="49%">
-  <img src="docs/screenshots/engines.jpg" alt="Engines and proxy pool" width="49%">
+  <img src="docs/screenshots/dorksites.jpg" alt="Dork sites" width="49%">
 </p>
-<p align="center"><sub><b>Discover</b> · deep search, domain/TLD filter, 21 engines &nbsp;|&nbsp; <b>Engines</b> · per-engine totals and the proxy pool</sub></p>
+<p align="center"><sub><b>Discover</b> · deep search, domain/TLD filter, 21 engines, dork box &nbsp;|&nbsp; <b>Dork sites</b> · manage the URLs found by dorks</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/engines.jpg" alt="Engines and proxy pool" width="49%">
+  <img src="docs/screenshots/settings.jpg" alt="Settings" width="49%">
+</p>
+<p align="center"><sub><b>Engines</b> · per-engine totals and the proxy pool &nbsp;|&nbsp; <b>Settings</b> · AI on/off, workers, defaults, backups</sub></p>
 
 <p align="center">
   <img src="docs/screenshots/bookmarks.jpg" alt="Bookmarks" width="49%">
@@ -108,6 +114,8 @@ Grab **`Researcher-portable.zip`** from the [Releases](https://github.com/ovulnd
 - **Linux / macOS** → `run.sh` (first time: `chmod +x run.sh`)
 
 The launcher creates its own `.venv`, installs the requirements once, starts the panel and opens the browser. Nothing is installed system-wide, and your database stays inside the extracted folder (`data/`).
+
+**Windows standalone (no Python at all):** download **`Researcher.exe`** from the same Releases page and double-click it. It needs nothing installed, opens the panel in your browser and keeps its database in a `data` folder next to the exe.
 
 ### First real search
 
