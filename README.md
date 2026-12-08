@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="Researcher - find websites, classify them, rank them" width="100%">
+# 🔎 Researcher
+
+<samp>FIND WEBSITES · CLASSIFY THEM · RANK THEM</samp>
 
 A local **website research bot** for cybersecurity work: it searches **18 engines**,
 fetches every page, extracts taglines, auto-detects categories, ranks each site
