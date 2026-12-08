@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Researcher — website discovery panel</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128270;</text></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">R</span>
+    <div>
+      <h1>Researcher</h1>
+      <p>website discovery &amp; classification panel</p>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="dashboard">Dashboard</button>
+    <button class="tab" data-tab="sites">Sites</button>
+    <button class="tab" data-tab="bookmarks">Bookmarks</button>
+    <button class="tab" data-tab="discover">Discover</button>
+    <button class="tab" data-tab="engines">Engines</button>
+    <button class="tab" data-tab="categories">Categories</button>
+  </nav>
+  <div class="top-status"><span class="dot" id="health-dot"></span><span id="health-text">online</span></div>
+</header>
+
+<main>
+
+  <!-- ============================== DASHBOARD ============================== -->
+  <section class="view active" id="view-dashboard">
+    <div class="cards" id="stat-cards">
+      <div class="card stat"><span class="stat-label">Total sites</span><strong data-stat="total">0</strong><small>in the database</small></div>
+      <div class="card stat"><span class="stat-label">Fetched</span><strong data-stat="ready">0</strong><small>taglines extracted</small></div>
+      <div class="card stat"><span class="stat-label">Average rank</span><strong data-stat="avg_rank">0</strong><small>0 – 100 research score</small></div>
+      <div class="card stat"><span class="stat-label">Failed</span><strong data-stat="failed">0</strong><small>blocked, dead or offline</small></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Category distribution</h2><span class="hint">auto-classified</span></div>
+        <div id="cat-bars" class="bars"><p class="empty">No data yet. Run a discovery job.</p></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Languages found</h2><span class="hint">worldwide</span></div>
+        <div id="lang-chips" class="chips"><p class="empty">No languages yet.</p></div>
+        <div class="card-head" style="margin-top:22px"><h2>Sources</h2><span class="hint">where domains came from</span></div>
+        <div id="source-chips" class="chips"><p class="empty">No sources yet.</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Recent jobs</h2><button class="btn ghost small" onclick="App.loadJobs()">Refresh</button></div>
+      <div id="jobs-list" class="jobs"><p class="empty">No jobs yet.</p></div>
+    </div>
+  </section>
+
+  <!-- ================================ SITES ================================ -->
+  <section class="view" id="view-sites">
+    <div class="card">
+      <div class="filters">
+        <input type="search" id="f-q" placeholder="Search domain, title, tagline, tags, notes…">
+        <select id="f-category"><option value="all">All categories</option></select>
+        <select id="f-language"><option value="all">All languages</option></select>
+        <select id="f-status">
+          <option value="all">All statuses</option>
+          <option value="ready">ready</option>
+          <option value="new">new</option>
+          <option value="failed">failed</option>
+          <option value="blocked">blocked</option>
+        </select>
+        <select id="f-sort">
+          <option value="rank">Rank (high → low)</option>
+          <option value="rank_asc">Rank (low → high)</option>
+          <option value="new">Newest first</option>
+          <option value="checked">Recently checked</option>
+          <option value="domain">Domain A → Z</option>
+        </select>
+        <select id="f-viewed">
+          <option value="all">All links</option>
+          <option value="unviewed">Not viewed</option>
+          <option value="viewed">Viewed</option>
+        </select>
+        <label class="range">min rank <output id="f-rank-out">0</output>
+          <input type="range" id="f-rank" min="0" max="100" step="5" value="0">
+        </label>
+        <button class="btn ghost small" id="btn-export">Export CSV</button>
+        <button class="btn ghost small" id="btn-reclassify" title="Detect categories again for sites that have none">Re-classify</button>
+        <button class="btn ghost small" id="btn-refresh">Refresh</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="sites">
+          <thead>
+            <tr>
+              <th style="width:24%">Domain / tagline</th>
+              <th style="width:7%">Seen</th>
+              <th style="width:11%">Category</th>
+              <th style="width:9%">Language</th>
+              <th style="width:9%">Rank</th>
+              <th style="width:9%">Status</th>
+              <th style="width:12%">Checked</th>
+              <th style="width:14%">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="sites-body">
+            <tr><td colspan="7" class="empty">No sites yet — start with the Discover tab.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pager">
+        <span id="page-info">0 results</span>
+        <div class="spacer"></div>
+        <button class="btn ghost small" id="prev-page">← Prev</button>
+        <button class="btn ghost small" id="next-page">Next →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== BOOKMARKS ============================== -->
+  <section class="view" id="view-bookmarks">
+    <div class="card">
+      <div class="card-head"><h2>Bookmarks</h2><span class="hint" id="bm-count"></span></div>
+      <div class="row">
+        <label class="field" style="flex:1"><span>Add bookmark (URL or domain)</span>
+          <input type="text" id="bm-url" placeholder="https://example.com   or   example.com">
+        </label>
+        <label class="check"><input type="checkbox" id="bm-scan" checked> Fetch &amp; auto-detect category</label>
+        <div class="actions" style="align-self:flex-end">
+          <button class="btn primary" id="btn-bookmark-add">Add bookmark</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="sites">
+          <thead>
+            <tr>
+              <th style="width:40%">Domain / tagline</th>
+              <th style="width:12%">Category</th>
+              <th style="width:9%">Rank</th>
+              <th style="width:8%">Seen</th>
+              <th style="width:12%">Checked</th>
+              <th style="width:12%">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="bm-body">
+            <tr><td colspan="6" class="empty">No bookmarks yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="progress-box" id="bm-box" hidden>
+        <div class="progress-head"><strong id="bm-title">Working…</strong><span id="bm-pct">0%</span></div>
+        <div class="progress-track"><div class="progress-bar" id="bm-bar"></div></div>
+        <p class="hint" id="bm-msg"></p>
+        <details><summary>Job log</summary><pre id="bm-log"></pre></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- =============================== DISCOVER ============================== -->
+  <section class="view" id="view-discover">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Find websites</h2><span class="hint">search engines + certificate transparency</span></div>
+        <label class="field">
+          <span>Search queries <em>(one per line or comma separated)</em></span>
+          <textarea id="d-queries" rows="5" placeholder="cyber security forum
+hacking shop
+osint directory
+bug bounty platform
+security tools"></textarea>
+        </label>
+
+        <div class="field">
+          <span>Search engines</span>
+          <div class="engine-grid">
+            {% for key, label in engines.items() %}
+            <label class="check"><input type="checkbox" class="engine" value="{{ key }}" {% if key in ['ddg','bing','yandex','baidu','seznam'] %}checked{% endif %}> {{ label }}</label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="row">
+          <label class="field small-field"><span>Results per query</span><input type="number" id="d-limit" value="15" min="5" max="60"></label>
+          <label class="field small-field"><span>Max sites per job</span><input type="number" id="d-max" value="300" min="1" max="1500"></label>
+          <label class="field small-field"><span>Result region</span>
+            <select id="d-region">
+              <option value="wt-wt">Worldwide</option>
+              <option value="us-en">United States</option>
+              <option value="uk-en">United Kingdom</option>
+              <option value="in-en">India</option>
+              <option value="de-de">Germany</option>
+              <option value="fr-fr">France</option>
+              <option value="es-es">Spain</option>
+              <option value="br-pt">Brazil</option>
+              <option value="ru-ru">Russia</option>
+              <option value="jp-jp">Japan</option>
+              <option value="cn-zh">China</option>
+            </select>
+          </label>
+          <label class="field small-field"><span>Only domains / TLDs</span>
+            <input type="text" id="d-domain" placeholder=".ir, .com, example.org">
+          </label>
+        </div>
+        <p class="hint" style="margin-top:-4px">Domain filter: <code>.ir</code> keeps only Iranian domains, <code>.com</code> only .com, <code>example.org</code> keeps that site and its subdomains. To find domains under a TLD, select <b>URLScan</b> and use <code>.ir</code> as the query.</p>
+
+        <label class="check"><input type="checkbox" id="d-fetch" checked> Fetch each page, extract tagline &amp; classify</label>
+        <label class="check"><input type="checkbox" id="d-expand"> Expand queries with category words (forum, directory, shop…)</label>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="d-deep"> Deep search (paginate results)</label>
+          <label class="field small-field"><span>Pages per engine</span><input type="number" id="d-pages" value="10" min="1" max="60" disabled></label>
+        </div>
+        <p class="hint" style="margin-top:-4px">Deep search keeps asking the engine for the next page and removes duplicates. 50–60 pages ≈ 500+ sites per engine; start with 5–10 pages because engines rate-limit.</p>
+
+        <div class="actions">
+          <button class="btn primary" id="btn-discover">Run discovery</button>
+          <button class="btn ghost" id="btn-add-manual">Add domains manually…</button>
+        </div>
+
+        <div class="progress-box" id="progress-box" hidden>
+          <div class="progress-head"><strong id="progress-title">Working…</strong><span id="progress-pct">0%</span></div>
+          <div class="progress-track"><div class="progress-bar" id="progress-bar"></div></div>
+          <p class="hint" id="progress-msg"></p>
+          <details><summary>Job log</summary><pre id="progress-log"></pre></details>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Manual add</h2><span class="hint">paste URLs or domains</span></div>
+        <textarea id="m-text" rows="7" placeholder="https://example.com
+forum.example.org
+another-domain.net"></textarea>
+        <label class="check"><input type="checkbox" id="m-scan" checked> Fetch and classify immediately</label>
+        <div class="actions"><button class="btn" id="btn-manual-save">Save domains</button></div>
+
+        <div class="card-head" style="margin-top:28px"><h2>Engine notes</h2></div>
+        <ul class="notes">
+          <li><strong>DuckDuckGo</strong> and <strong>Bing</strong> give broad worldwide results.</li>
+          <li><strong>Mojeek</strong> has its own index — good for finding sites others miss.</li>
+          <li><strong>SearXNG</strong> needs one public instance that allows JSON output (set <code>SEARX_INSTANCES</code>).</li>
+          <li><strong>crt.sh</strong> searches TLS certificates, useful for domain recon, no search engine involved.</li>
+          <li>Add non-English keywords too — language is detected automatically.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Job history</h2><span class="hint">latest 20</span></div>
+      <div id="jobs-full" class="jobs"><p class="empty">No jobs yet.</p></div>
+    </div>
+  </section>
+
+  <!-- =============================== ENGINES =============================== -->
+  <section class="view" id="view-engines">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Auto engine check</h2><span class="hint">search every engine, count + save each result</span></div>
+        <label class="field"><span>Test query</span><input type="text" id="e-query" value="cyber security forum"></label>
+        <div class="row">
+          <label class="field small-field"><span>Results per engine</span><input type="number" id="e-limit" value="5" min="3" max="20"></label>
+          <label class="field small-field"><span>Region</span>
+            <select id="e-region">
+              <option value="wt-wt">Worldwide</option>
+              <option value="us-en">United States</option>
+              <option value="uk-en">United Kingdom</option>
+              <option value="in-en">India</option>
+              <option value="de-de">Germany</option>
+              <option value="ru-ru">Russia</option>
+              <option value="jp-jp">Japan</option>
+              <option value="cn-zh">China</option>
+            </select>
+          </label>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="btn-engine-check">Check all engines</button>
+          <button class="btn ghost" id="btn-engine-refresh">Refresh stats</button>
+        </div>
+        <div class="progress-box" id="ep-box" hidden>
+          <div class="progress-head"><strong id="ep-title">Working…</strong><span id="ep-pct">0%</span></div>
+          <div class="progress-track"><div class="progress-bar" id="ep-bar"></div></div>
+          <p class="hint" id="ep-msg"></p>
+          <details><summary>Job log</summary><pre id="ep-log"></pre></details>
+        </div>
+        <p class="hint" style="margin-top:16px">Each engine is checked once. Every found domain is stored with the engine name as its source, so the totals on the right and the Sites table update immediately. Page fetching is not done here — run Discover later to fetch taglines and categories.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Engine totals</h2><span class="hint">saved in database</span></div>
+        <div id="engine-cards" class="engine-cards"><p class="empty">Loading…</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Recent engine runs</h2><span class="hint">last 30 searches</span></div>
+      <div class="table-wrap">
+        <table class="sites">
+          <thead>
+            <tr>
+              <th style="width:15%">Engine</th>
+              <th style="width:32%">Query</th>
+              <th style="width:11%">Found</th>
+              <th style="width:11%">New saved</th>
+              <th style="width:11%">Status</th>
+              <th style="width:14%">Time</th>
+            </tr>
+          </thead>
+          <tbody id="engine-runs">
+            <tr><td colspan="6" class="empty">No engine checks yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="proxy-card">
+      <div class="card-head">
+        <h2>Proxy pool</h2>
+        <span class="hint" id="proxy-summary">not loaded</span>
+      </div>
+      <p class="hint" style="margin-top:-4px">
+        When an engine answers with a captcha, 403 or 429, the panel retries through these proxies automatically.
+        Add your own <code>http://user:pass@host:port</code> or <code>socks5://host:port</code> proxies for reliability.
+        “Fetch free proxies” downloads public lists and tests 400+ candidates at once, keeping the working ones.
+        Free public proxies are untrusted and slow — use them only for search discovery.
+      </p>
+      <div class="row" style="margin-top:12px">
+        <label class="field" style="flex:1"><span>Add proxy</span>
+          <input type="text" id="p-url" placeholder="http://user:pass@1.2.3.4:8080   or   1.2.3.4:8080">
+        </label>
+        <label class="field" style="width:140px"><span>Candidates</span>
+          <input type="number" id="p-limit" value="500" min="50" max="5000" step="50">
+        </label>
+        <div class="actions" style="align-self:flex-end">
+          <button class="btn primary" id="btn-proxy-add">Add</button>
+          <button class="btn ghost" id="btn-proxy-test">Test all</button>
+          <button class="btn ghost" id="btn-proxy-fetch">Fetch free proxies</button>
+        </div>
+      </div>
+      <div id="proxy-list" class="proxy-list"><p class="empty">Loading…</p></div>
+      <div class="progress-box" id="px-box" hidden>
+        <div class="progress-head"><strong id="px-title">Working…</strong><span id="px-pct">0%</span></div>
+        <div class="progress-track"><div class="progress-bar" id="px-bar"></div></div>
+        <p class="hint" id="px-msg"></p>
+        <details><summary>Job log</summary><pre id="px-log"></pre></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== CATEGORIES ============================= -->
+  <section class="view" id="view-categories">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Categories</h2><span class="hint">used for auto-classification &amp; ranking</span></div>
+        <div id="cat-list" class="cat-list"><p class="empty">Loading…</p></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Add category</h2></div>
+        <label class="field"><span>Name</span><input type="text" id="c-name" placeholder="e.g. marketplace"></label>
+        <label class="field"><span>Description</span><input type="text" id="c-desc" placeholder="short description"></label>
+        <label class="field"><span>Interest weight <em>(−10 … 20, affects rank)</em></span><input type="number" id="c-weight" value="5" min="-10" max="20"></label>
+        <div class="actions"><button class="btn primary" id="btn-cat-add">Add category</button></div>
+        <p class="hint" style="margin-top:16px">The classifier can also create new categories automatically when it meets an unknown site type. Those are marked <em>auto</em> and can be removed.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ================================ DRAWER ================================= -->
+<div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+<aside class="drawer" id="drawer" hidden>
+  <div class="drawer-head">
+    <div>
+      <h2 id="d-domain">domain</h2>
+      <a id="d-link" href="#" target="_blank" rel="noopener noreferrer" class="hint"></a>
+    </div>
+    <button class="icon-btn" id="drawer-close" aria-label="Close">✕</button>
+  </div>
+
+  <div class="drawer-body">
+    <p class="tagline" id="d-tagline"></p>
+    <p class="desc" id="d-desc"></p>
+
+    <div class="badge-row" id="d-badges"></div>
+
+    <div class="row">
+      <label class="field small-field"><span>Category</span><select id="d-category"></select></label>
+      <label class="field small-field"><span>Rank</span><input type="number" id="d-rank" min="0" max="100"></label>
+    </div>
+    <label class="field"><span>Tags (comma separated)</span><input type="text" id="d-tags"></label>
+    <label class="field"><span>Notes</span><textarea id="d-notes" rows="4" placeholder="Why is this site useful?"></textarea></label>
+
+    <details class="signals"><summary>Detection signals</summary><pre id="d-signals"></pre></details>
+
+    <div class="actions">
+      <button class="btn primary" id="btn-save-site">Save changes</button>
+      <button class="btn ghost" id="btn-bookmark-site">☆ Bookmark</button>
+      <button class="btn ghost" id="btn-rescan-site">Re-scan</button>
+      <button class="btn danger" id="btn-delete-site">Delete</button>
+    </div>
+    <p class="hint" id="d-meta"></p>
+  </div>
+</aside>
+
+<div id="toasts" class="toasts"></div>
+
+<script>window.ENGINE_LABELS = {{ engines|tojson }};</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

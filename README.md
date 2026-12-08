@@ -1,122 +1,335 @@
-# Researcher
+<div align="center">
 
-A local research bot that finds websites on the internet, stores them in a
-database, extracts their taglines and automatically classifies + ranks them.
-Built for cybersecurity research: forums, directories, shops, CTF platforms,
-paste sites, docs, vendors and more.
+# 🔎 Researcher
 
-The panel runs at `http://127.0.0.1:5000`.
+### Find websites. Classify them. Rank them.
 
-## What it does
+A local **website research bot** for cybersecurity work: it searches **18 engines**,
+fetches every page, extracts taglines, auto-detects categories, ranks each site
+0–100 and stores everything in SQLite — with a dark web panel and a full CLI.
 
-1. **Discover** — runs your keywords through 18 search engines
-   (DuckDuckGo, Bing, Google, Yahoo, Yandex, Baidu, Mojeek, Seznam, Brave,
-   Ecosia, Yep, Marginalia, SearXNG, Wiby, Search My Site, MWMBL, URLScan)
-   and/or certificate transparency logs (crt.sh). Worldwide regions and any
-   language. Blocked engines retry through the proxy pool automatically.
-2. **Fetch** — downloads each page politely (robots.txt respected by default),
-   follows redirects, retries, handles broken TLS.
-3. **Extract** — title, tagline (og:description → meta description → hero
-   paragraph), meta description, generator, language (auto-detected),
-   country from TLD, IP.
-4. **Classify** — rule-based classifier with URL/meta/body scopes and tech
-   fingerprints (Discourse, XenForo, Shopify, WooCommerce, MediaWiki…).
-5. **Rank** — 0–100 score that rewards the categories you care about
-   (forums, directories, shops, CTF, paste) and penalizes blogs.
-6. **Store** — SQLite database with full-text-ish search, filters, notes,
-   manual category/rank overrides and CSV export.
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/Flask-3.x-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)](https://sqlite.org/)
+[![Engines](https://img.shields.io/badge/Search%20engines-18-f59e0b)]()
+[![License](https://img.shields.io/badge/License-MIT-22c55e)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-64748b)]()
 
-## Quick start
+[Quick start](#-quick-start) · [Screenshots](#-screenshots) · [How it works](#-how-it-works) · [CLI](#-cli) · [Configuration](#-configuration)
 
-```bat
-run.bat
-```
+</div>
 
-or manually:
+---
 
-```bat
+## ✨ Highlights
+
+| | Feature |
+|---|---|
+| 🌍 | **18 search engines** — worldwide, multilingual, plus certificate transparency (`crt.sh`) |
+| 🕳 | **Deep search** — paginate up to **60 result pages per engine**, deduplicated |
+| 🎯 | **Domain / TLD filter** — `.ir`, `.com`, `.cz, .sk`, `example.org` … |
+| 🛰 | **URLScan source** — find every domain under a TLD from public scan data |
+| 🧠 | **Auto-classification** — forums, directories, shops, CTF, paste, docs, vendors, governments… |
+| 📊 | **0–100 rank** tuned for security research (forums/directories/CTF up, blogs down) |
+| 🏷 | **Rich extraction** — title, tagline, description, language, country, IP, server, generator |
+| 🧦 | **Proxy pool** — free lists auto-downloaded, 400+ tested at once, dead ones removed automatically |
+| 🔖 | **Bookmarks + Seen tracking** — blue = viewed, red = not viewed, filter by either |
+| 🗄 | **Local SQLite** — one portable file, WAL mode, no database server |
+| 💻 | **Panel + CLI** — everything works headless too |
+
+---
+
+## 📸 Screenshots
+
+> Add your screenshots to [`docs/screenshots/`](docs/screenshots/) using the names below and they will render here.
+
+| File | Shows |
+|---|---|
+| `dashboard.png` | Dashboard: totals, average rank, category chart, recent jobs |
+| `sites.png` | Sites table with the blue / red Seen boxes |
+| `bookmarks.png` | Bookmarks tab |
+| `discover.png` | Discovery form and live job progress |
+| `engines.png` | Engine cards and the proxy pool |
+| `detail.png` | Site detail drawer with tagline and detection signals |
+
+<!-- Uncomment after uploading the images to docs/screenshots/
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="49%">
+  <img src="docs/screenshots/sites.png" alt="Sites" width="49%">
+  <br>
+  <img src="docs/screenshots/discover.png" alt="Discover" width="49%">
+  <img src="docs/screenshots/engines.png" alt="Engines" width="49%">
+  <br>
+  <img src="docs/screenshots/bookmarks.png" alt="Bookmarks" width="49%">
+  <img src="docs/screenshots/detail.png" alt="Site detail" width="49%">
+</p>
+-->
+
+---
+
+## 🚀 Quick start
+
+### Requirements
+
+- **Python 3.10+**
+- Windows, Linux or macOS
+- No database server, no Redis, no Node.js
+
+### Option 1 — one click (Windows)
+
+1. Download the repository (`Code → Download ZIP`) or clone it.
+2. Double-click **`run.bat`**.
+3. Open **http://127.0.0.1:5000**.
+
+`run.bat` installs the requirements and starts the panel.
+
+### Option 2 — pip install
+
+```bash
+git clone https://github.com/ovulndeveloper/ResearcherSearch.git
+cd ResearcherSearch
 python -m pip install -r requirements.txt
 python app.py
 ```
 
-Then open <http://127.0.0.1:5000>.
+### Option 3 — Linux / macOS
 
-## Panel
+```bash
+git clone https://github.com/ovulndeveloper/ResearcherSearch.git
+cd ResearcherSearch
+chmod +x run.sh
+./run.sh
+```
+
+Then open **http://127.0.0.1:5000**.
+
+### First real search
+
+1. **Engines** tab → *Fetch free proxies* (400+ candidates are tested at once).
+2. **Discover** tab → write a query, select engines, tick **Deep search**.
+3. **Sites** tab → filter by category and rank, open a row, bookmark what matters.
+
+---
+
+## 🖥 Panel tour
 
 | Tab | What you do there |
-| --- | --- |
-| **Dashboard** | totals, average rank, category distribution, languages, recent jobs |
-| **Sites** | search + filter by category / language / status / viewed / min rank, sort, export CSV, open detail drawer |
-| **Bookmarks** | save sites to revisit: add a URL or domain (optionally fetch + auto-classify), open or remove them |
-| **Discover** | run search queries, choose engines and region, watch live job progress, add domains manually |
-| **Engines** | check every engine at once, see per-engine found/saved totals, add proxies, test them, fetch free public proxies |
-| **Categories** | see all categories with counts, add your own, remove auto-added ones |
+|---|---|
+| **Dashboard** | Totals, average rank, category distribution, languages, sources, recent jobs |
+| **Sites** | Search and filter by category / language / status / viewed / rank, sort, export CSV, open the detail drawer |
+| **Bookmarks** | Save sites to revisit: add a URL or domain (optionally fetch + auto-classify), open or remove them |
+| **Discover** | Run search queries with engine, region, deep-search, TLD filter and query expansion options; watch live progress; add domains manually |
+| **Engines** | Check every engine at once, see per-engine found/saved totals, manage the proxy pool |
+| **Categories** | See all categories with counts, add your own, remove auto-added ones |
 
-Click any row in **Sites** to open the detail drawer: tagline, detection
-signals (tech, cyber terms, forms, cart…), editable category, rank, tags and
-notes.
+### The Seen column
 
-The **Seen** box in every row tells you what you already checked:
+| Box | Meaning |
+|---|---|
+| 🟦 **blue** | Viewed — you opened this site |
+| 🟥 **red** | Not viewed yet |
 
-- **blue** = viewed (you opened it)
-- **red** = not viewed yet
+Opening a site marks it viewed automatically, and the Sites filter can show only viewed or only unviewed links. The **☆** button bookmarks a site; bookmarks have their own tab.
 
-Opening a site marks it viewed automatically, and the Sites filter can show
-only viewed or only unviewed links. The ☆ button bookmarks a site; bookmarks
-have their own tab where you can also add a new URL or domain and let the bot
-fetch + auto-classify it.
+### Detail drawer
 
-Domains that a job discovered but did not have time to fetch stay in state
-`new` and are picked up automatically by the next job.
+Click any row in Sites:
 
-### Deep search (many result pages)
+- tagline, description and link
+- detection badges (category, language, country, HTTP status, technologies, cyber terms)
+- editable **category**, **rank**, **tags** and **notes**
+- raw detection signals as JSON
+- source, query, first seen, last checked
+- **Re-scan**, **Bookmark**, **Delete**
 
-In **Discover** tick **Deep search** and set **Pages per engine** (1–60).
-For each engine the bot asks for page 1, 2, 3… and removes duplicates, so
-50–60 pages can yield 500+ sites per engine. The other settings still apply:
-**Results per query** is the size of one page and **Max sites per job** caps
-how many are stored.
+---
 
-From the CLI:
+## ⚙️ How it works
+
+```mermaid
+flowchart LR
+  Q[Queries] --> E[18 engines]
+  E --> U[Result URLs]
+  U --> J[Dedupe + junk filter]
+  U --> T[Domain / TLD filter]
+  J --> F[Fetch pages]
+  T --> F
+  F --> X[Extract]
+  X --> C[Classify]
+  C --> R[Rank]
+  R --> DB[(SQLite WAL)]
+  DB --> P[Web panel]
+  DB --> L[CLI]
+```
+
+Every search is a **job** stored in the database, so the panel can show progress, logs and history while the work runs in background threads.
+
+### 1. Discovery
+
+- Queries are split from the textarea (or expanded with category words: `forum`, `directory`, `shop`, `community`, `list`).
+- Each engine is asked for the query. Four searches run in parallel to stay polite.
+- **Deep search** keeps asking for the next page (`pages` 1–60) and removes duplicates. `ddgs`-driven engines and URLScan paginate internally with one bigger request; the other engines are paged one by one.
+- A **domain filter** (`.ir`, `.com`, `example.org`…) is applied before anything is stored.
+- Results are deduplicated by host and junk hosts/assets/trackers are dropped.
+
+### 2. Fetching
+
+Each candidate page is downloaded with a real browser user agent:
+
+- redirects followed
+- retries with backoff
+- broken TLS handled with a verify-off fallback
+- `robots.txt` respected by default (`RESPECT_ROBOTS=0` to disable)
+- blocked or timed-out pages are retried through the proxy pool
+- 8 pages fetched in parallel
+
+### 3. Extraction
+
+From each page: title, tagline (`og:description` → meta description → hero paragraph), description, generator/CMS, language (auto-detected), country from the TLD, resolved IP, HTTP status, server, and detection signals (forms, cart, threads, links, words, technologies, cybersecurity terms…).
+
+### 4. Classification
+
+Rules are scoped so navigation and footer noise cannot hijack a category:
+
+| Scope | Matched against | Weight |
+|---|---|---|
+| `url` | URL path only | strong, but weaker deeper in the path |
+| `strong` | domain, title, tagline, description, generator, keywords | full |
+| `body` | visible text | low |
+
+A category needs **at least one strong (non-body) signal** to win. On top of the rules:
+
+- known hosts (`hackthebox.com`, `pastebin.com`, `github.com`…)
+- CMS/tech fingerprints (Discourse, XenForo, Shopify, WooCommerce, MediaWiki…)
+- TLD hints (`.gov` → government, `.edu` → education)
+- host hints (`store.example.com` → shop, `forum.example.com` → forum)
+- multilingual keywords (Czech, German, Spanish, French, Russian, Chinese, Korean…)
+- cart / thread / login / link-density signals
+
+If the winning category does not exist yet it is created automatically and marked **auto** (removable in the Categories tab).
+
+### 5. Ranking
+
+`rank` is a 0–100 research score:
+
+```
+20  base
++5  HTTPS
++8  good tagline (>= 40 chars)          +4 medium tagline (>= 15)
++3  title
++2 per cybersecurity term (max +16)
++8  classifier confidence
+±   category interest (-12 … +16)
++3  long page (> 400 words)            -6 short page (< 40 words)
++3  has cart or forum thread
++2  English / unknown language
+-6  blog or personal site
+-12 no title and no tagline
+────────────────────────────────────────
+clamped to 0 … 100
+```
+
+Category interest is highest for **CTF (16)**, **forum / directory (14)**, **paste (12)**, **shop / marketplace (11)** and negative for blogs and personal pages.
+
+### 6. Storage
+
+- **SQLite** in WAL mode, one portable database (`data/researcher.db`)
+- per-operation connections → safe with parallel workers
+- full-ish text search over domain, title, tagline, tags and notes
+- CSV export of any filtered view
+
+---
+
+## 🛰 Search engines
+
+| Engine | Type | Notes |
+|---|---|---|
+| DuckDuckGo | general | `ddgs` + HTML fallback |
+| Bing | general | `ddgs` + HTML fallback |
+| Google | general | `ddgs` + HTML fallback |
+| Yahoo | general | `ddgs` |
+| Yandex | general | `ddgs` + HTML fallback |
+| Baidu | general (CN) | mobile + desktop endpoints, proxy friendly |
+| Mojeek | independent | own index, strict bot walls |
+| Seznam | general (CZ) | very reliable, Czech results |
+| Brave | independent | strict rate limits |
+| Ecosia | meta | Bing-powered, Cloudflare |
+| Yep | independent | JSON API, bot walls |
+| Marginalia | small web | great for obscure sites |
+| SearXNG | meta | public instances, browser checks |
+| Wiby | small web | rarely blocks |
+| Search My Site | small web | rarely blocks |
+| MWMBL | small web | community index |
+| URLScan | domain data | search public scans by domain/TLD |
+| crt.sh | certificates | keyword search in certificate names |
+
+**Engines that rarely block:** Wiby, Search My Site, MWMBL and URLScan.
+
+**URLScan is special:** it is not a normal keyword engine. It searches public scan data by domain, so `.ir` or `example.com` as the query returns hosts under that domain. It is the best way to enumerate a TLD:
+
+```bash
+python cli.py discover ".ir" --engines urlscan --pages 3 --domain .ir
+```
+
+**Fallback:** when an engine is still blocked after the proxy attempts, the same query is sent to a compatible engine (Ecosia/Brave/Yep/Baidu → Bing, Mojeek → Marginalia → DuckDuckGo, SearXNG → DuckDuckGo, Google/Yandex → DuckDuckGo). The job log marks it as `(fallback: bing)`. Disable with `RESEARCHER_ENGINE_FALLBACK=0`.
+
+---
+
+## 🧦 Proxies
+
+Public engines protect themselves: captchas, `403`, `429`, “verify you are human”, browser checks. The panel reports those as **blocked** instead of pretending the engine returned zero results, then retries through the proxy pool.
+
+### Add proxies
 
 ```bat
-python cli.py discover "cyber security forum" --engines bing seznam --limit 10 --pages 50 --max 1500
+:: 1) proxies.txt in the project folder (one per line)
+notepad proxies.txt
+
+:: 2) environment variable
+set RESEARCHER_PROXIES=http://user:pass@1.2.3.4:8080,socks5://5.6.7.8:1080
+
+:: 3) the Engines tab -> Proxy pool -> Add
 ```
 
-Start with 5–10 pages: engines rate-limit aggressive paging, and when an
-engine is blocked the proxy pool and the fallback engine take over. Engines
-driven by `ddgs` (DuckDuckGo, Bing, Google, Yahoo, Yandex, Mojeek) walk their
-pages internally with one bigger request; the others are paged one by one.
-
-### Only one domain or TLD
-
-The **Only domains / TLDs** field keeps just the results you want:
+Supported formats:
 
 ```
-.ir            → only Iranian domains
-.com           → only .com
-.cz, .sk       → Czech and Slovak
-example.org    → example.org and every subdomain of it
+host:port
+host:port:user:pass
+user:pass@host:port
+http://user:pass@host:port
+socks5://user:pass@host:port
 ```
 
-It filters every engine result before anything is stored. Combine it with a
-`site:` query for better coverage, e.g. `cyber security forum site:.ir`.
-From the CLI:
+SOCKS needs `PySocks` (already in `requirements.txt`).
+
+### Free proxy lists
+
+The panel downloads **16 public lists in parallel** and tests them **400+ at a time** with 96 parallel checks, keeping the fastest working proxies.
+
+- **Never duplicates** — the pool is keyed by normalized proxy URL.
+- **Dead proxies remove themselves** after `RESEARCHER_PROXY_MAX_FAILS` failed checks (default 2).
+- **Automatic refresh** every `RESEARCHER_PROXY_REFRESH_MIN` minutes (default 30) when fewer than `RESEARCHER_PROXY_MIN_HEALTHY` proxies (default 5) are healthy.
+- Sources: proxyscrape, proxifly, monosans, openproxylist, proxyspace, proxy-list.download, TheSpeedX, roosterkid, mmpx12, rdavydov, hookzof, zloi, ShiftyTR.
+- HTTP and SOCKS5 lists are merged round-robin.
+
+Free proxies are untrusted and slow — expect ~5–15% to be alive, and they die fast. Use them for search discovery only; prefer your own proxies for anything sensitive. `proxies.txt` and `proxies.json` may contain credentials and are git-ignored.
+
+---
+
+## 💻 CLI
 
 ```bat
-python cli.py discover "cyber security forum site:.ir" --engines bing --domain .ir --pages 5
-```
-
-## CLI (headless)
-
-```bat
-:: search and fetch
+:: discover and fetch
 python cli.py discover "cyber security forum,hacking shop,osint directory" --engines ddg bing --limit 15 --max 200
 
-:: only collect domains, do not fetch pages yet
+:: deep search: 50 pages per engine, only .ir domains
+python cli.py discover "cyber security forum site:.ir" --engines bing seznam --limit 10 --pages 50 --domain .ir --max 1500
+
+:: collect domains only, do not fetch pages
 python cli.py discover "bug bounty platform" --engines bing --no-fetch
 
-:: add your own list (file or text)
+:: add your own list (text or a file)
 python cli.py add my-domains.txt
 
 :: query the database
@@ -125,6 +338,9 @@ python cli.py list --language de --q security
 
 :: retry failed sites
 python cli.py rescan --status failed --limit 30
+
+:: detect categories again for unclassified sites
+python cli.py reclassify
 
 :: statistics
 python cli.py stats
@@ -136,89 +352,18 @@ python cli.py engines
 :: proxy pool
 python cli.py proxies --add http://user:pass@1.2.3.4:8080
 python cli.py proxies --check
-python cli.py proxies --fetch --limit 100
+python cli.py proxies --fetch --limit 400
 python cli.py proxies
 ```
 
 Use `--db path\to\file.db` to select another database.
 
-## Proxies (why engines get blocked)
+---
 
-Public engines run bot protection: Baidu answers with a security-verification
-page, Mojeek with a captcha, Ecosia/Yep with HTTP 403, Brave with 429, SearXNG
-public instances with an Anubis browser check. The panel shows those as
-`blocked` instead of pretending they returned zero results.
-
-When an engine is blocked, the crawler retries it through the proxy pool
-(round-robin; dead proxies get a cooldown and are removed after repeated
-failures). Configure proxies in any of these ways:
-
-```bat
-:: 1) proxies.txt in the project folder (one per line)
-notepad proxies.txt
-
-:: 2) environment variable
-set RESEARCHER_PROXIES=http://user:pass@1.2.3.4:8080,socks5://5.6.7.8:1080
-
-:: 3) the Engines tab → Proxy pool → Add
-```
-
-Supported formats: `host:port`, `host:port:user:pass`, `http://user:pass@host:port`,
-`socks5://user:pass@host:port` (SOCKS needs `PySocks`, already in
-`requirements.txt`).
-
-### Free proxy lists
-
-The panel downloads free public proxy lists in parallel and tests them
-**400+ at a time** (96 parallel checks), keeping the fastest working ones in
-the pool. 16 sources are used (proxyscrape, proxifly, monosans, openproxylist,
-proxyspace, proxy-list.download, TheSpeedX, roosterkid, mmpx12, rdavydov,
-hookzof, zloi, ShiftyTR), merged round-robin so HTTP and SOCKS lists are both
-represented.
-
-- **Never duplicates:** the pool is keyed by normalized proxy URL; adding the
-  same proxy again just re-enables it.
-- **Dead proxies remove themselves:** after `RESEARCHER_PROXY_MAX_FAILS`
-  failed checks (default 2) the proxy is dropped from the pool and from
-  `proxies.txt` automatically.
-- **Automatic refresh:** a background keeper checks the pool every
-  `RESEARCHER_PROXY_REFRESH_MIN` minutes (default 30) and starts a new
-  download+test job when fewer than `RESEARCHER_PROXY_MIN_HEALTHY` proxies
-  (default 5) are healthy. Disable with `RESEARCHER_AUTO_PROXY_FETCH=0`.
-- **From the panel:** Engines → Proxy pool → choose candidate count →
-  “Fetch free proxies”.
-- **From the CLI:** `python cli.py proxies --fetch --limit 400`.
-
-Free proxies are untrusted and slow; expect roughly 5–15% to be alive, and they
-die quickly. Use them for search discovery only, and prefer your own proxies for
-anything sensitive. `proxies.json` stores health stats and is git-ignored
-together with `proxies.txt` (both may contain credentials).
-
-## How classification works
-
-Rules are scoped so navigation/footer noise cannot win:
-
-- `url` — path patterns such as `/forum/`, `/product/`, `/wiki/`
-- `strong` — domain, title, meta description, keywords, generator
-- `body` — visible text, low weight only
-
-A category needs at least one strong (non-body) signal to win. On top of the
-rules, known hosts (`github.com`, `hackthebox.com`, `pastebin.com`…) and
-generator/tech fingerprints add hard boosts.
-
-**Auto categories:** if a category name produced by the classifier does not
-exist yet, it is inserted automatically and marked `auto`. You can remove
-those from the Categories tab. Base categories are protected.
-
-**Rank:** base 20, plus HTTPS, tagline quality, cybersecurity keyword hits,
-classifier confidence and category interest; blogs/personal sites lose points.
-Category weights are editable in `researcher/db.py` (`BASE_CATEGORIES`) and
-`researcher/classify.py` (`CATEGORY_INTEREST`).
-
-## Configuration
+## 🔧 Configuration
 
 | Environment variable | Default | Meaning |
-| --- | --- | --- |
+|---|---|---|
 | `RESEARCHER_DB` | `data/researcher.db` | SQLite database path |
 | `HOST` / `PORT` | `127.0.0.1` / `5000` | panel bind address |
 | `RESPECT_ROBOTS` | `1` | set `0` to ignore robots.txt (not recommended) |
@@ -227,63 +372,86 @@ Category weights are editable in `researcher/db.py` (`BASE_CATEGORIES`) and
 | `RESEARCHER_PROXY_FILE` | `proxies.txt` | proxy list file |
 | `RESEARCHER_PROXY_ATTEMPTS` | `3` | proxies tried per blocked engine |
 | `RESEARCHER_PROXY_ONLY` | `0` | set `1` to never search directly |
-| `RESEARCHER_AUTO_PROXY_FETCH` | `1` | fetch free proxies on startup when the pool has none healthy |
+| `RESEARCHER_AUTO_PROXY_FETCH` | `1` | auto download free proxies when unhealthy |
 | `RESEARCHER_AUTO_PROXY_LIMIT` | `600` | candidates tested by the automatic fetch |
-| `RESEARCHER_PROXY_MIN_HEALTHY` | `5` | refresh the pool when fewer healthy proxies than this |
+| `RESEARCHER_PROXY_MIN_HEALTHY` | `5` | refresh when fewer healthy proxies |
 | `RESEARCHER_PROXY_REFRESH_MIN` | `30` | minutes between automatic pool checks |
-| `RESEARCHER_PROXY_MAX_FAILS` | `2` | failed checks before a dead proxy is removed |
-| `RESEARCHER_ENGINE_FALLBACK` | `1` | set `0` to disable falling back to a compatible engine |
+| `RESEARCHER_PROXY_MAX_FAILS` | `2` | failed checks before a proxy is removed |
+| `RESEARCHER_ENGINE_FALLBACK` | `1` | fall back to a compatible engine |
 | `RESEARCHER_FETCH_PROXY_FALLBACK` | `1` | retry blocked pages through a proxy |
 | `RESEARCHER_FETCH_PROXY_ALWAYS` | `0` | crawl every page through a proxy |
-| `CRT_TIMEOUT` | `25` | crt.sh timeout in seconds |
+| `CRT_TIMEOUT` | `25` | crt.sh timeout (seconds) |
 
-## Search engine notes
+---
 
-- `ddgs` drives DuckDuckGo, Bing, Google, Yahoo, Yandex, Mojeek; direct HTML
-  scrapers back up Bing, Baidu, Yandex, Mojeek, Seznam, Brave, Ecosia, Yep,
-  Marginalia and SearXNG.
-- Engines that rarely block: **Wiby**, **Search My Site**, **MWMBL** (small-web
-  indexes) and **URLScan**. URLScan is not a normal search engine: it queries
-  public scan data by domain/TLD, e.g. `.ir` or `example.com`, and can return
-  hundreds of domains per query. It is the best source for finding every
-  domain under a TLD:
-  `python cli.py discover ".ir" --engines urlscan --pages 3`.
-- Statuses: `ok` (results), `empty` (no results), `blocked` (captcha/403/429/
-  browser check), `error` (network or parse failure). Blocked engines are the
-  ones a proxy can fix.
-- When an engine is still blocked after the proxy attempts, it transparently
-  falls back to a compatible engine so the search keeps producing results:
-  Ecosia/Brave/Yep/Baidu → Bing, Mojeek → Marginalia → DuckDuckGo,
-  SearXNG → DuckDuckGo, Google/Yandex → DuckDuckGo. The job log marks these
-  as `(fallback: bing)`; the site is still stored under the engine you asked
-  for. Disable with `RESEARCHER_ENGINE_FALLBACK=0`.
-- `crt.sh` is slower and noisier but finds sites that search engines hide.
-- Discovery is rate-limited (4 parallel searches, 8 parallel fetches) to stay
-  polite; proxies add more retries, not more concurrency.
-
-## Ethics / scope
-
-This tool only reads public web pages. It does not log in, bypass paywalls,
-exploit anything or scan ports. Keep `RESPECT_ROBOTS=1` and do not hammer
-small sites. You are responsible for following the law and each site's terms.
-
-## Project structure
+## 🗂 Project structure
 
 ```
-app.py                  Flask panel + JSON API
-cli.py                  headless commands
-run.bat                 one-click start on Windows
-researcher/
-  db.py                 SQLite schema, queries, stats
-  discover.py           search engines + crt.sh + proxy failover
-  fetch.py              HTTP client, robots, retries, TLS fallback
-  proxies.py            proxy pool, rotation, health, public list fetch
-  extract.py            tagline/title/language/signals extraction
-  classify.py           category rules, tags, ranking
-  pipeline.py           jobs: discover → fetch → classify → store
-  util.py               domain/url helpers, junk filtering
-templates/index.html    panel markup
-static/style.css        dark UI
-static/app.js           panel logic (no build step)
-data/                   SQLite database (created automatically)
+ResearcherSearch/
+├─ app.py                  Flask panel + JSON API
+├─ cli.py                  headless commands
+├─ run.bat                 one-click start (Windows)
+├─ run.sh                  one-click start (Linux / macOS)
+├─ requirements.txt
+├─ researcher/
+│  ├─ db.py                SQLite schema, queries, stats, migrations
+│  ├─ discover.py          18 engines + crt.sh + proxy failover + fallbacks
+│  ├─ fetch.py             HTTP client, robots.txt, retries, TLS fallback
+│  ├─ proxies.py           proxy pool, rotation, health, public list fetch
+│  ├─ extract.py           tagline/title/language/signals extraction
+│  ├─ classify.py          category rules, tags, ranking
+│  ├─ pipeline.py          jobs: discover -> fetch -> classify -> store
+│  └─ util.py              domain/url helpers, junk filtering
+├─ templates/
+│  └─ index.html           panel markup
+├─ static/
+│  ├─ style.css            dark UI
+│  └─ app.js               panel logic (no build step)
+├─ docs/
+│  └─ screenshots/         your screenshots go here
+└─ data/                   SQLite database (created automatically)
 ```
+
+---
+
+## ❓ FAQ
+
+**An engine shows 0 results / blocked. Why?**
+Search engines rate-limit and run bot protection. Open the **Engines** tab to see the status (`ok`, `empty`, `blocked`, `error`). Add a proxy or wait; the bot also falls back to a compatible engine.
+
+**Why are some sites unclassified?**
+The page had no strong signal (or was blocked). Press **Re-classify** in Sites or add a category manually in the drawer.
+
+**Where is my data?**
+`data/researcher.db` (SQLite). Copy that one file to move everything.
+
+**How do I reset?**
+Delete `data/researcher.db` (or remove the `sites` rows). A backup is made before big changes.
+
+**Why do free proxies die?**
+They are public, overloaded and short-lived. The pool removes dead ones and refreshes itself. Your own proxy is far more reliable.
+
+**Is it legal?**
+It reads public pages and respects robots.txt by default. You are responsible for following the law and each site’s terms.
+
+---
+
+## 🛡 Ethics / scope
+
+This tool only reads public web pages. It does not log in, bypass paywalls, exploit anything or scan ports. Keep `RESPECT_ROBOTS=1` and do not hammer small sites. Use it for authorized research only.
+
+---
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome. Keep the panel dependency-light (vanilla JS, no build step) and add a test or a manual verification note for new engines.
+
+---
+
+## 📄 License
+
+[MIT](LICENSE) © ovulndeveloper
+
+<div align="center">
+<sub>Built for people who explore the web for a living.</sub>
+</div>
