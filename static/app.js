@@ -74,6 +74,29 @@ function rankPill(rank) {
 const seenBox = (viewed) =>
   `<span class="seen-box ${viewed ? "seen" : "unseen"}" title="${viewed ? "viewed" : "not viewed yet"}"></span>`;
 
+const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function animateNumber(el, target) {
+  if (!el) return;
+  const to = Number(target) || 0;
+  const from = Number(el.dataset.value ?? 0);
+  el.dataset.value = to;
+  if (from === to || reduceMotion()) {
+    el.textContent = Number.isInteger(to) ? to : to.toFixed(1);
+    return;
+  }
+  const started = performance.now();
+  const duration = 550;
+  const step = (now) => {
+    const t = Math.min(1, (now - started) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const value = from + (to - from) * eased;
+    el.textContent = Number.isInteger(to) ? Math.round(value) : value.toFixed(1);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /* --------------------------------------------------------------------- tabs */
 function switchTab(name) {
   state.tab = name;
@@ -92,10 +115,10 @@ async function loadStats() {
   try {
     const data = await api("/api/stats");
     state.languages = data.languages || [];
-    $('[data-stat="total"]').textContent = data.total;
-    $('[data-stat="ready"]').textContent = data.ready;
-    $('[data-stat="avg_rank"]').textContent = data.avg_rank;
-    $('[data-stat="failed"]').textContent = data.failed;
+    animateNumber($('[data-stat="total"]'), data.total);
+    animateNumber($('[data-stat="ready"]'), data.ready);
+    animateNumber($('[data-stat="avg_rank"]'), data.avg_rank);
+    animateNumber($('[data-stat="failed"]'), data.failed);
 
     const maxCat = Math.max(1, ...(data.categories || []).map((c) => c.n));
     const bars = (data.categories || []).slice(0, 12).map((c) => `
@@ -253,8 +276,8 @@ async function loadSites() {
     if (!data.rows.length) {
       body.innerHTML = '<tr><td colspan="8" class="empty">No sites found — run Discover or clear the filters.</td></tr>';
     } else {
-      body.innerHTML = data.rows.map((row) => `
-        <tr data-id="${row.id}">
+      body.innerHTML = data.rows.map((row, i) => `
+        <tr data-id="${row.id}" style="--i:${i}">
           <td>
             <div class="domain">${escapeHtml(row.domain)}</div>
             <div class="tagline-line">${escapeHtml(row.tagline || row.title || "—")}</div>
@@ -296,8 +319,8 @@ async function loadBookmarks() {
       body.innerHTML = '<tr><td colspan="6" class="empty">No bookmarks yet. Add one above.</td></tr>';
       return;
     }
-    body.innerHTML = data.rows.map((row) => `
-      <tr data-id="${row.id}">
+    body.innerHTML = data.rows.map((row, i) => `
+      <tr data-id="${row.id}" style="--i:${i}">
         <td>
           <div class="domain">${escapeHtml(row.domain)}</div>
           <div class="tagline-line">${escapeHtml(row.tagline || row.title || "—")}</div>

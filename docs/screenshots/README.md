@@ -1,15 +1,14 @@
 # Screenshots
 
-Drop your panel screenshots in this folder with these names:
+Panel screenshots used by the root `README.md`:
 
 | File | Shows |
 |---|---|
-| `dashboard.png` | Dashboard: totals, average rank, category chart, recent jobs |
-| `sites.png` | Sites table with the blue / red Seen boxes |
-| `bookmarks.png` | Bookmarks tab |
-| `discover.png` | Discovery form and live job progress |
-| `engines.png` | Engine cards and the proxy pool |
-| `detail.png` | Site detail drawer with tagline and detection signals |
+| `dashboard.jpg` | Dashboard: totals, average rank, category chart, recent jobs |
+| `sites.jpg` | Sites table with the blue / red Seen boxes |
+| `bookmarks.jpg` | Bookmarks tab |
+| `discover.jpg` | Discovery form, deep search, domain/TLD filter |
+| `engines.jpg` | Engine cards and the proxy pool |
+| `detail.jpg` | Site detail drawer with tagline and detection signals |
 
-Then open the root `README.md`, find the commented screenshot block and remove
-the `<!--` and `-->` lines around it.
+Replace any file with a newer screenshot of the same tab, keeping the name.

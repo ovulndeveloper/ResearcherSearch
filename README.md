@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🔎 Researcher
+<img src="static/logo.svg" alt="Researcher logo" width="110">
+
+# Researcher
 
 ### Find websites. Classify them. Rank them.
 
@@ -12,6 +14,9 @@ fetches every page, extracts taglines, auto-detects categories, ranks each site
 [![Flask](https://img.shields.io/badge/Flask-3.x-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)](https://sqlite.org/)
 [![Engines](https://img.shields.io/badge/Search%20engines-18-f59e0b)]()
+[![Deep search](https://img.shields.io/badge/Deep%20search-60%20pages-f97316)]()
+[![Proxy pool](https://img.shields.io/badge/Proxy%20pool-auto%20refresh-8b5cf6)]()
+[![Bookmarks](https://img.shields.io/badge/Bookmarks-seen%20tracking-3b82f6)]()
 [![License](https://img.shields.io/badge/License-MIT-22c55e)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-64748b)]()
 
@@ -41,29 +46,23 @@ fetches every page, extracts taglines, auto-detects categories, ranks each site
 
 ## 📸 Screenshots
 
-> Add your screenshots to [`docs/screenshots/`](docs/screenshots/) using the names below and they will render here.
-
-| File | Shows |
-|---|---|
-| `dashboard.png` | Dashboard: totals, average rank, category chart, recent jobs |
-| `sites.png` | Sites table with the blue / red Seen boxes |
-| `bookmarks.png` | Bookmarks tab |
-| `discover.png` | Discovery form and live job progress |
-| `engines.png` | Engine cards and the proxy pool |
-| `detail.png` | Site detail drawer with tagline and detection signals |
-
-<!-- Uncomment after uploading the images to docs/screenshots/
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="49%">
-  <img src="docs/screenshots/sites.png" alt="Sites" width="49%">
-  <br>
-  <img src="docs/screenshots/discover.png" alt="Discover" width="49%">
-  <img src="docs/screenshots/engines.png" alt="Engines" width="49%">
-  <br>
-  <img src="docs/screenshots/bookmarks.png" alt="Bookmarks" width="49%">
-  <img src="docs/screenshots/detail.png" alt="Site detail" width="49%">
+  <img src="docs/screenshots/dashboard.jpg" alt="Dashboard" width="49%">
+  <img src="docs/screenshots/sites.jpg" alt="Sites" width="49%">
 </p>
--->
+<p align="center"><sub><b>Dashboard</b> · live totals, category chart, recent jobs &nbsp;|&nbsp; <b>Sites</b> · blue = seen, red = unseen, filters, bookmark stars</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/discover.jpg" alt="Discover" width="49%">
+  <img src="docs/screenshots/engines.jpg" alt="Engines and proxy pool" width="49%">
+</p>
+<p align="center"><sub><b>Discover</b> · deep search, domain/TLD filter, 18 engines &nbsp;|&nbsp; <b>Engines</b> · per-engine totals and the proxy pool</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/bookmarks.jpg" alt="Bookmarks" width="49%">
+  <img src="docs/screenshots/detail.jpg" alt="Site detail drawer" width="49%">
+</p>
+<p align="center"><sub><b>Bookmarks</b> · save sites to revisit &nbsp;|&nbsp; <b>Site detail</b> · tagline, signals, editable category and rank</sub></p>
 
 ---
 

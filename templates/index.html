@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Researcher — website discovery panel</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128270;</text></svg>">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
 
 <header class="topbar">
   <div class="brand">
-    <span class="brand-mark">R</span>
+    <span class="brand-mark"><img src="{{ url_for('static', filename='logo.svg') }}" alt="Researcher logo"></span>
     <div>
       <h1>Researcher</h1>
       <p>website discovery &amp; classification panel</p>
@@ -25,7 +25,10 @@
     <button class="tab" data-tab="engines">Engines</button>
     <button class="tab" data-tab="categories">Categories</button>
   </nav>
-  <div class="top-status"><span class="dot" id="health-dot"></span><span id="health-text">online</span></div>
+  <div class="top-status">
+    <span class="credit">made by <b>ovulndeveloper</b></span>
+    <span class="dot" id="health-dot"></span><span id="health-text">online</span>
+  </div>
 </header>
 
 <main>
@@ -367,6 +370,15 @@ another-domain.net"></textarea>
   </section>
 
 </main>
+
+<footer class="footer">
+  <span class="mono">RESEARCHER v1.0</span>
+  <span class="sep">·</span>
+  <span>made by <a href="https://github.com/ovulndeveloper" target="_blank" rel="noopener noreferrer"><b>ovulndeveloper</b></a></span>
+  <span class="sep">·</span>
+  <a href="https://github.com/ovulndeveloper/ResearcherSearch" target="_blank" rel="noopener noreferrer">GitHub</a>
+  <span class="made">18 engines · worldwide · local-first</span>
+</footer>
 
 <!-- ================================ DRAWER ================================= -->
 <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
