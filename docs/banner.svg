@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="Researcher - find websites, classify them, rank them">
+  <defs>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2ee6a8"/>
+      <stop offset="1" stop-color="#7c8cff"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#9fb6c9"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2ee6a8" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#2ee6a8"/>
+      <stop offset="1" stop-color="#7c8cff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="16%" cy="0%" r="60%">
+      <stop offset="0" stop-color="#2ee6a8" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#2ee6a8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="86%" cy="6%" r="55%">
+      <stop offset="0" stop-color="#7c8cff" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#7c8cff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 H0 V40" fill="none" stroke="#ffffff" stroke-opacity=".045" stroke-width="1"/>
+    </pattern>
+    <clipPath id="lens">
+      <circle cx="112" cy="106" r="52"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1280" height="320" fill="#06090e"/>
+  <rect width="1280" height="320" fill="url(#grid)"/>
+  <rect width="1280" height="320" fill="url(#glowA)"/>
+  <rect width="1280" height="320" fill="url(#glowB)"/>
+
+  <!-- logo mark -->
+  <g transform="translate(590 26) scale(0.390625)">
+    <rect x="6" y="6" width="244" height="244" rx="58" fill="#070b10" stroke="#1b2636" stroke-width="2"/>
+    <rect x="13" y="13" width="230" height="230" rx="51" fill="none" stroke="#ffffff" stroke-opacity=".035"/>
+    <path d="M149 143 L192 186" stroke="url(#accent)" stroke-width="17" stroke-linecap="round"/>
+    <circle cx="112" cy="106" r="52" fill="#0a1119" stroke="url(#accent)" stroke-width="13"/>
+    <g clip-path="url(#lens)">
+      <circle cx="112" cy="106" r="18" fill="none" stroke="#2ee6a8" stroke-opacity=".22" stroke-width="1.5"/>
+      <circle cx="112" cy="106" r="34" fill="none" stroke="#2ee6a8" stroke-opacity=".15" stroke-width="1.5"/>
+      <g stroke="#7c8cff" stroke-opacity=".55" stroke-width="1.6" fill="none">
+        <path d="M88 88 L118 98 L104 126 L132 120 L128 84"/>
+      </g>
+      <g fill="#2ee6a8">
+        <circle cx="88" cy="88" r="4.5"/>
+        <circle cx="118" cy="98" r="4"/>
+        <circle cx="104" cy="126" r="3.5"/>
+      </g>
+      <g fill="#7c8cff">
+        <circle cx="132" cy="120" r="3.5"/>
+        <circle cx="128" cy="84" r="3"/>
+      </g>
+      <path d="M112 68 v9 M112 135 v9 M74 106 h9 M141 106 h9" stroke="#e6edf6" stroke-opacity=".25" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <text x="640" y="200" text-anchor="middle" fill="url(#title)"
+        font-family="'Segoe UI', Inter, system-ui, sans-serif" font-size="58" font-weight="700" letter-spacing="-1.5">Researcher</text>
+  <text x="640" y="238" text-anchor="middle" fill="#8b9bb0"
+        font-family="'Segoe UI', Inter, system-ui, sans-serif" font-size="18" letter-spacing="4">FIND WEBSITES · CLASSIFY THEM · RANK THEM</text>
+  <text x="640" y="278" text-anchor="middle" fill="#2ee6a8" fill-opacity=".9"
+        font-family="'Cascadia Code', Consolas, monospace" font-size="14" letter-spacing="2.5">18 ENGINES · DEEP SEARCH · PROXY POOL · BOOKMARKS · WORLDWIDE</text>
+
+  <rect y="318" width="1280" height="2" fill="url(#line)"/>
+</svg>

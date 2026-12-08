@@ -1,10 +1,6 @@
 <div align="center">
 
-<img src="static/logo.svg" alt="Researcher logo" width="110">
-
-# Researcher
-
-### Find websites. Classify them. Rank them.
+<img src="docs/banner.svg" alt="Researcher - find websites, classify them, rank them" width="100%">
 
 A local **website research bot** for cybersecurity work: it searches **18 engines**,
 fetches every page, extracts taglines, auto-detects categories, ranks each site
