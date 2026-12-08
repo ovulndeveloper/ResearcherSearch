@@ -81,6 +81,23 @@ CREATE TABLE IF NOT EXISTS engine_runs (
     created_at  TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS dork_sites (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    url        TEXT NOT NULL UNIQUE,
+    host       TEXT DEFAULT '',
+    dork       TEXT DEFAULT '',
+    engine     TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_dork_sites_host ON dork_sites(host);
+CREATE INDEX IF NOT EXISTS idx_dork_sites_created ON dork_sites(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_engine_runs_engine ON engine_runs(engine);
 CREATE INDEX IF NOT EXISTS idx_engine_runs_created ON engine_runs(created_at DESC);
 """
@@ -362,6 +379,63 @@ class Database:
         with self._cursor() as c:
             cur = c.execute(f"DELETE FROM jobs{clause}")
             return max(0, cur.rowcount)
+
+    # ------------------------------------------------------------- dork sites
+    def add_dork_site(self, url: str, host: str, dork: str = "", engine: str = "") -> int | None:
+        """Save one URL found by a dork search. Returns the id, or None if already saved."""
+        with self._cursor() as c:
+            cur = c.execute(
+                "INSERT OR IGNORE INTO dork_sites(url, host, dork, engine, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (url, host, dork, engine, now_iso()),
+            )
+            return cur.lastrowid if cur.rowcount else None
+
+    def list_dork_sites(self, q: str = "", limit: int = 50, offset: int = 0) -> tuple[list[dict], int]:
+        where, params = "", []
+        if q:
+            like = f"%{q}%"
+            where = " WHERE url LIKE ? OR host LIKE ? OR dork LIKE ? OR engine LIKE ?"
+            params = [like] * 4
+        with self._cursor() as c:
+            total = c.execute(f"SELECT COUNT(*) FROM dork_sites{where}", params).fetchone()[0]
+            rows = c.execute(
+                f"SELECT * FROM dork_sites{where} ORDER BY id DESC LIMIT ? OFFSET ?",
+                (*params, limit, offset),
+            ).fetchall()
+            return [dict(r) for r in rows], total
+
+    def delete_dork_site(self, dork_id: int) -> None:
+        with self._cursor() as c:
+            c.execute("DELETE FROM dork_sites WHERE id = ?", (dork_id,))
+
+    def clear_dork_sites(self) -> int:
+        with self._cursor() as c:
+            cur = c.execute("DELETE FROM dork_sites")
+            return max(0, cur.rowcount)
+
+    # ---------------------------------------------------------------- settings
+    def all_settings(self) -> dict[str, str]:
+        with self._cursor() as c:
+            rows = c.execute("SELECT key, value FROM settings").fetchall()
+            return {r["key"]: r["value"] for r in rows}
+
+    def get_setting(self, key: str, default: str = "") -> str:
+        with self._cursor() as c:
+            row = c.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+            return row["value"] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self._cursor() as c:
+            c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)", (key, value))
+
+    def data_counts(self) -> dict:
+        with self._cursor() as c:
+            return {
+                "sites": c.execute("SELECT COUNT(*) FROM sites").fetchone()[0],
+                "jobs": c.execute("SELECT COUNT(*) FROM jobs").fetchone()[0],
+                "dork_sites": c.execute("SELECT COUNT(*) FROM dork_sites").fetchone()[0],
+            }
 
     # ------------------------------------------------------------------ engine runs
     def log_engine_run(self, engine: str, query: str, results: int, new_sites: int,

@@ -100,6 +100,15 @@ chmod +x run.sh
 
 Then open **http://127.0.0.1:5000**.
 
+### Portable download (Windows + Linux)
+
+Grab **`Researcher-portable.zip`** from the [Releases](https://github.com/ovulndeveloper/ResearcherSearch/releases) page, extract it anywhere and double-click:
+
+- **Windows** → `run.bat`
+- **Linux / macOS** → `run.sh` (first time: `chmod +x run.sh`)
+
+The launcher creates its own `.venv`, installs the requirements once, starts the panel and opens the browser. Nothing is installed system-wide, and your database stays inside the extracted folder (`data/`).
+
 ### First real search
 
 1. **Engines** tab → *Fetch free proxies* (400+ candidates are tested at once).
@@ -115,9 +124,11 @@ Then open **http://127.0.0.1:5000**.
 | **Dashboard** | Totals, average rank, category distribution, languages, sources, recent jobs |
 | **Sites** | Search and filter by category / language / status / viewed / rank, sort, export CSV, open the detail drawer |
 | **Bookmarks** | Save sites to revisit: add a URL or domain (optionally fetch + auto-classify), open or remove them |
-| **Discover** | Run search queries with engine, region, deep-search, TLD filter and query expansion options; watch live progress; add domains manually |
+| **Discover** | Run search queries with engine, region, deep-search, TLD filter and query expansion options; watch live progress; add domains manually; dork / parameter search |
+| **Dork sites** | Manage URLs found by dorks: add by hand, save from the dork box, search, delete, clear all |
 | **Engines** | Check every engine at once, see per-engine found/saved totals, manage the proxy pool |
 | **Categories** | See all categories with counts, add your own, remove auto-added ones |
+| **Settings** | AI on/off, parallel workers, proxy & robots behavior, Discover defaults; database backup; clear data |
 
 ### The Seen column
 
@@ -146,6 +157,10 @@ Click any row in Sites:
 The **Discover → Dork / parameter search** box searches by pattern, no domain needed. It runs the query on several engines **in parallel** and returns the full result URLs (query strings kept) — nothing is saved to the database.
 
 Presets included: `inurl:php?id=`, `inurl:admin.php`, `intitle:"index of"`, `inurl:.git/config`, `inurl:wp-config.php`, `inurl:/.env`, `intitle:"phpinfo()"`, `filetype:sql`.
+
+The box has its own engines, results per engine, **deep pages** (paginate each engine, 1–50) and a **region** (worldwide or a single country). Blocked engines are retried through the proxy pool, engines run in parallel, and every URL is de-duplicated.
+
+Press **Save to Dork sites** to keep the results: they land in the **Dork sites** tab, where you can search, open, copy, delete them one by one or clear the whole list. Nothing is saved automatically.
 
 This is for authorized security research: finding exposed endpoints and misconfigurations on systems you are allowed to test. It is not a tool for collecting personal information about people — do not use it to dox anyone.
 
@@ -336,6 +351,8 @@ The bot ships a small MCP server (`mcp_server.py`, stdlib only) so AI agents can
 | `search_web` | Search with any of the 21 sources (`query`, `engine`, `limit`, `pages`) |
 | `discover_sites` | Search several engines for a topic and save new domains into the database |
 | `dork_search` | Run `inurl:` / `intitle:` / `filetype:` dorks and get full URLs back |
+| `save_dork_sites` | Store dork URLs in the Dork sites collection |
+| `list_dork_sites` | Read the saved dork sites |
 | `list_sites` | Query the stored sites (text, category, status, min rank) |
 | `site_stats` | Totals, categories, languages and sources |
 
@@ -439,6 +456,8 @@ Use `--db path\to\file.db` to select another database.
 | `RESEARCHER_ENGINE_FALLBACK` | `1` | fall back to a compatible engine |
 | `RESEARCHER_SEARCH_WORKERS` | `8` | engines searched in parallel |
 | `RESEARCHER_FETCH_WORKERS` | `12` | pages fetched in parallel |
+
+Most of these can also be changed from the **Settings** tab; saved values live in the SQLite database and are applied immediately. An environment variable that is set explicitly still wins over a saved setting.
 | `RESEARCHER_FETCH_PROXY_FALLBACK` | `1` | retry blocked pages through a proxy |
 | `RESEARCHER_FETCH_PROXY_ALWAYS` | `0` | crawl every page through a proxy |
 | `CRT_TIMEOUT` | `25` | crt.sh timeout (seconds) |

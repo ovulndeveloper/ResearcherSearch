@@ -1194,12 +1194,16 @@ def _dork_keep(url: str, engine: str) -> bool:
 
 
 def dork_search(query: str, engines: list[str], limit: int = 20,
-                region: str = "wt-wt") -> tuple[list[str], list[dict]]:
+                region: str = "wt-wt", pages: int = 1) -> tuple[list[str], list[dict]]:
     """Run one dork query on several engines at once, keeping full URLs.
 
     Unlike ``collect_candidates`` this stores nothing and de-duplicates by full
     URL, not by host: a dork such as ``inurl:php?id=`` returns many pages on
     many hosts, and the exact URL is the interesting part.
+
+    ``pages`` paginates each engine (deep dork search), ``region`` picks the
+    result country, and blocked engines are retried through the proxy pool by
+    ``search_with_failover``.
 
     Returns ``(urls, errors)`` where errors is a list of
     ``{"engine": ..., "error": ...}``.
@@ -1208,19 +1212,23 @@ def dork_search(query: str, engines: list[str], limit: int = 20,
     if not query:
         return [], []
     engines = [e for e in engines if e in SEARCHERS] or ["ddg"]
-    limit = max(1, min(60, int(limit or 20)))
+    limit = max(1, min(100, int(limit or 20)))
+    pages = max(1, min(50, int(pages or 1)))
+    region = region or "wt-wt"
     urls: list[str] = []
     seen: set[str] = set()
     errors: list[dict] = []
 
     def run(engine: str):
-        return engine, search(engine, query, limit, region=region)
+        found, err, _used = search_with_failover(engine, query, limit,
+                                                 region=region, pages=pages)
+        return engine, found, err
 
-    with ThreadPoolExecutor(max_workers=min(8, max(1, len(engines)))) as pool:
+    with ThreadPoolExecutor(max_workers=min(16, max(1, len(engines)))) as pool:
         futures = [pool.submit(run, engine) for engine in engines]
         for fut in as_completed(futures):
             try:
-                engine, (found, err) = fut.result()
+                engine, found, err = fut.result()
             except Exception as exc:  # pragma: no cover - network dependent
                 errors.append({"engine": "?", "error": str(exc)[:120]})
                 continue

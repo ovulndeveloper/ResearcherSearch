@@ -31,6 +31,7 @@ from researcher.db import Database  # noqa: E402
 from researcher.discover import (ENGINE_LABELS, SEARCHERS, dork_search, expand_keywords,
                                  search_with_failover)  # noqa: E402
 from researcher.pipeline import collect_candidates  # noqa: E402
+from researcher.util import parse_host  # noqa: E402
 
 SERVER_NAME = "researcher"
 SERVER_VERSION = "1.0.0"
@@ -107,9 +108,38 @@ TOOLS = [
                 "query": {"type": "string", "description": "Dork query, e.g. inurl:php?id="},
                 "engines": {"type": "array", "items": {"type": "string", "enum": ENGINE_KEYS},
                             "default": ["ddg", "bing", "google"]},
-                "limit": {"type": "integer", "minimum": 5, "maximum": 60, "default": 20},
+                "limit": {"type": "integer", "minimum": 5, "maximum": 100, "default": 20},
+                "pages": {"type": "integer", "minimum": 1, "maximum": 50, "default": 1,
+                          "description": "Deep dork search: paginate this many result pages per engine."},
+                "target": {"type": "integer", "minimum": 0, "maximum": 10000, "default": 0,
+                           "description": "How many URLs you need in total (0 = everything found)."},
+                "region": {"type": "string", "default": "wt-wt",
+                           "description": "Result region, e.g. wt-wt (worldwide), us-en, de-de, ir-ir."},
             },
             "required": ["query"],
+        },
+    },
+    {
+        "name": "save_dork_sites",
+        "description": "Save URLs found by dork searches into the Dork sites collection of the Researcher database.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "urls": {"type": "array", "items": {"type": "string"}},
+                "dork": {"type": "string", "description": "The dork query that found them."},
+            },
+            "required": ["urls"],
+        },
+    },
+    {
+        "name": "list_dork_sites",
+        "description": "List saved dork sites (URLs found with dorks), newest first.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "q": {"type": "string", "description": "Free text over URL, host, dork."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
+            },
         },
     },
     {
@@ -140,6 +170,12 @@ class ToolError(Exception):
     """Error reported to the AI client as a failed tool result (not a crash)."""
 
 
+def _require_ai() -> None:
+    """Write tools are blocked when AI features are disabled in the panel settings."""
+    if _db().get_setting("AI_ENABLED", "1") == "0":
+        raise ToolError("AI features are disabled in the panel settings (Settings tab).")
+
+
 def tool_search_web(args: dict) -> str:
     query = str(args.get("query") or "").strip()
     if not query:
@@ -163,6 +199,7 @@ def tool_search_web(args: dict) -> str:
 
 
 def tool_discover_sites(args: dict) -> str:
+    _require_ai()
     queries = expand_keywords(str(args.get("queries") or ""), False)
     if not queries:
         raise ToolError("queries is required")
@@ -193,14 +230,54 @@ def tool_dork_search(args: dict) -> str:
     if not engines:
         raise ToolError("no valid engine selected")
     limit = max(5, min(60, int(args.get("limit") or 20)))
-    urls, errors = dork_search(query, engines, limit)
+    pages = max(1, min(50, int(args.get("pages") or 1)))
+    target = max(0, min(10000, int(args.get("target") or 0)))
+    region = str(args.get("region") or "wt-wt")[:12]
+    urls, errors = dork_search(query, engines, limit, region=region, pages=pages)
+    collected = len(urls)
+    if target:
+        urls = urls[:target]
     if not urls:
         detail = "; ".join(f"{e['engine']}: {e['error']}" for e in errors[:4])
         raise ToolError(f"no results for '{query}'" + (f" ({detail})" if detail else ""))
     note = ""
+    if target:
+        note += f"\nrequested {target}, collected {collected}"
     if errors:
-        note = "\nblocked/failed: " + "; ".join(f"{e['engine']}: {e['error']}" for e in errors[:4])
+        note += "\nblocked/failed: " + "; ".join(f"{e['engine']}: {e['error']}" for e in errors[:4])
     return f"{len(urls)} URL(s) for '{query}':\n" + "\n".join(urls) + note
+
+
+def tool_save_dork_sites(args: dict) -> str:
+    _require_ai()
+    urls = args.get("urls") or []
+    if isinstance(urls, str):
+        urls = urls.splitlines()
+    dork = str(args.get("dork") or "")[:200]
+    added = 0
+    for url in urls[:500]:
+        url = str(url).strip()
+        if not url.startswith(("http://", "https://")):
+            continue
+        host = parse_host(url)
+        if not host:
+            continue
+        if _db().add_dork_site(url.split("#", 1)[0], host, dork, ""):
+            added += 1
+    return f"{added} URL(s) saved to Dork sites."
+
+
+def tool_list_dork_sites(args: dict) -> str:
+    rows, total = _db().list_dork_sites(
+        q=str(args.get("q") or "").strip(),
+        limit=max(1, min(100, int(args.get("limit") or 20))),
+    )
+    if not rows:
+        return "No dork sites saved."
+    lines = [f"{total} saved (showing {len(rows)}):"]
+    for r in rows:
+        lines.append(f"{r['url']} | dork: {r['dork'] or '-'} | host: {r['host']}")
+    return "\n".join(lines)
 
 
 def tool_list_sites(args: dict) -> str:
@@ -237,6 +314,8 @@ TOOL_HANDLERS = {
     "search_web": tool_search_web,
     "discover_sites": tool_discover_sites,
     "dork_search": tool_dork_search,
+    "save_dork_sites": tool_save_dork_sites,
+    "list_dork_sites": tool_list_dork_sites,
     "list_sites": tool_list_sites,
     "site_stats": tool_site_stats,
 }

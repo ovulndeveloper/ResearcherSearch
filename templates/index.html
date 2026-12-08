@@ -22,8 +22,10 @@
     <button class="tab" data-tab="sites">Sites</button>
     <button class="tab" data-tab="bookmarks">Bookmarks</button>
     <button class="tab" data-tab="discover">Discover</button>
+    <button class="tab" data-tab="dorksites">Dork sites</button>
     <button class="tab" data-tab="engines">Engines</button>
     <button class="tab" data-tab="categories">Categories</button>
+    <button class="tab" data-tab="settings">Settings</button>
   </nav>
   <div class="top-status">
     <span class="credit">made by <b>ovulndeveloper</b></span>
@@ -194,7 +196,7 @@ security tools"></textarea>
 
         <div class="row">
           <label class="field small-field"><span>Results per query</span><input type="number" id="d-limit" value="15" min="5" max="60"></label>
-          <label class="field small-field"><span>Max sites per job</span><input type="number" id="d-max" value="300" min="1" max="1500"></label>
+          <label class="field small-field"><span>Max sites per job</span><input type="number" id="d-max" value="300" min="1" max="200000"></label>
           <label class="field small-field"><span>Result region</span>
             <select id="d-region">
               <option value="wt-wt">Worldwide</option>
@@ -262,7 +264,8 @@ another-domain.net"></textarea>
       <p class="hint" style="margin-top:-4px">
         Search for exposed endpoints and misconfigurations with dork operators:
         <code>inurl:php?id=</code>, <code>intitle:"index of"</code>, <code>filetype:sql</code>, <code>site:example.com</code>.
-        Results are full URLs, kept in the browser only — nothing is saved to the database.
+        Deep pages paginate every engine, the region picks the country, and blocked engines are retried through the proxy pool.
+        Results are full URLs, kept in the browser only — nothing is saved unless you press Save to Dork sites.
       </p>
       <label class="field"><span>Dork query</span>
         <input type="text" id="dk-query" placeholder='inurl:php?id=   ·   intitle:"index of"   ·   filetype:sql "INSERT INTO"'>
@@ -277,13 +280,35 @@ another-domain.net"></textarea>
           <label class="check"><input type="checkbox" class="dk-engine" value="yandex"> Yandex</label>
           <label class="check"><input type="checkbox" class="dk-engine" value="mojeek"> Mojeek</label>
           <label class="check"><input type="checkbox" class="dk-engine" value="brave"> Brave</label>
+          <label class="check"><input type="checkbox" class="dk-engine" value="yahoo"> Yahoo</label>
+          <label class="check"><input type="checkbox" class="dk-engine" value="seznam"> Seznam</label>
+          <label class="check"><input type="checkbox" class="dk-engine" value="ecosia"> Ecosia</label>
+          <label class="check"><input type="checkbox" class="dk-engine" value="searx"> SearXNG</label>
         </div>
       </div>
       <div class="row">
-        <label class="field small-field"><span>Results per engine</span><input type="number" id="dk-limit" value="20" min="5" max="60"></label>
+        <label class="field small-field"><span>Results per engine</span><input type="number" id="dk-limit" value="20" min="5" max="100"></label>
+        <label class="field small-field"><span>Pages per engine (deep)</span><input type="number" id="dk-pages" value="10" min="1" max="50"></label>
+        <label class="field small-field"><span>URLs needed (0 = all)</span><input type="number" id="dk-target" value="0" min="0" max="10000" placeholder="e.g. 500"></label>
+        <label class="field small-field"><span>Region</span>
+          <select id="dk-region">
+            <option value="wt-wt">Worldwide</option>
+            <option value="us-en">United States</option>
+            <option value="uk-en">United Kingdom</option>
+            <option value="in-en">India</option>
+            <option value="de-de">Germany</option>
+            <option value="fr-fr">France</option>
+            <option value="es-es">Spain</option>
+            <option value="br-pt">Brazil</option>
+            <option value="ru-ru">Russia</option>
+            <option value="jp-jp">Japan</option>
+            <option value="cn-zh">China</option>
+          </select>
+        </label>
       </div>
       <div class="actions">
         <button class="btn primary" id="btn-dork">Search dorks</button>
+        <button class="btn ghost" id="btn-dork-save" disabled title="Save the results to the Dork sites tab">Save to Dork sites</button>
         <button class="btn ghost" id="btn-dork-copy" disabled>Copy results</button>
       </div>
       <div class="progress-box" id="dk-box" hidden>
@@ -301,6 +326,54 @@ another-domain.net"></textarea>
         </div>
       </div>
       <div id="jobs-full" class="jobs"><p class="empty">No jobs yet.</p></div>
+    </div>
+  </section>
+
+  <!-- ============================== DORK SITES ============================= -->
+  <section class="view" id="view-dorksites">
+    <div class="card">
+      <div class="card-head"><h2>Dork sites</h2><span class="hint" id="ds-count">URLs saved from dork searches</span></div>
+      <p class="hint" style="margin-top:-4px">
+        Manage the URLs you found with dorks: <code>inurl:php?id=</code>, open directories, exposed configs…
+        Add them by hand or press <b>Save to Dork sites</b> in the Discover dork box. Only the URL and the dork that found it are stored.
+      </p>
+      <div class="row">
+        <label class="field" style="flex:1"><span>Add URLs (one per line)</span>
+          <textarea id="ds-text" rows="3" placeholder="https://example.com/item.php?id=1&#10;https://example.org/.git/config"></textarea>
+        </label>
+        <label class="field small-field"><span>Dork label (optional)</span><input type="text" id="ds-dork" placeholder="inurl:php?id="></label>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btn-ds-add">Add URLs</button>
+        <button class="btn danger" id="btn-ds-clear" title="Delete every saved dork site">Clear all</button>
+      </div>
+      <div class="filters" style="margin-top:18px">
+        <input type="search" id="ds-q" placeholder="Search URL, host, dork…">
+        <button class="btn ghost small" id="btn-ds-refresh">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table class="sites">
+          <thead>
+            <tr>
+              <th style="width:40%">URL</th>
+              <th style="width:13%">Host</th>
+              <th style="width:17%">Dork</th>
+              <th style="width:9%">Engine</th>
+              <th style="width:9%">Added</th>
+              <th style="width:12%">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ds-body">
+            <tr><td colspan="6" class="empty">No dork sites saved yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span id="ds-page-info">0 results</span>
+        <div class="spacer"></div>
+        <button class="btn ghost small" id="ds-prev">← Prev</button>
+        <button class="btn ghost small" id="ds-next">Next →</button>
+      </div>
     </div>
   </section>
 
@@ -417,10 +490,84 @@ another-domain.net"></textarea>
     </div>
   </section>
 
+  <!-- ============================== SETTINGS ============================== -->
+  <section class="view" id="view-settings">
+    <div class="card">
+      <div class="card-head"><h2>Settings</h2><span class="hint">saved in the database · applied immediately</span></div>
+      <div class="actions">
+        <button class="btn primary" id="btn-settings-save">Save settings</button>
+        <button class="btn ghost" id="btn-backup-db">Download database backup</button>
+      </div>
+      <p class="hint" id="s-db-path" style="margin-top:12px"></p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>AI (optional)</h2><span class="hint">the panel works fully without AI</span></div>
+        <label class="check"><input type="checkbox" id="s-ai-enabled" data-setting="AI_ENABLED"> Allow AI agents to use this bot (MCP)</label>
+        <p class="hint">No AI is required to search, classify or use the panel. When an AI agent (OpenCode, Codex, Claude…) is connected through <code>mcp_server.py</code>, this switch decides whether it may also <b>save</b> things (discover sites, dork sites, …) or only search and read.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Performance</h2><span class="hint">more = faster, but heavier on the network</span></div>
+        <div class="row">
+          <label class="field small-field"><span>Engines searched in parallel</span><input type="number" id="s-search-workers" data-setting="RESEARCHER_SEARCH_WORKERS" min="1" max="32"></label>
+          <label class="field small-field"><span>Pages fetched in parallel</span><input type="number" id="s-fetch-workers" data-setting="RESEARCHER_FETCH_WORKERS" min="1" max="64"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Search behavior</h2></div>
+        <label class="check"><input type="checkbox" id="s-proxy-only" data-setting="RESEARCHER_PROXY_ONLY"> Only search through proxies</label>
+        <label class="check"><input type="checkbox" id="s-engine-fallback" data-setting="RESEARCHER_ENGINE_FALLBACK"> Fall back to another engine when blocked</label>
+        <label class="check"><input type="checkbox" id="s-fetch-proxy" data-setting="RESEARCHER_FETCH_PROXY_FALLBACK"> Retry blocked pages through proxies</label>
+        <label class="check"><input type="checkbox" id="s-robots" data-setting="RESPECT_ROBOTS"> Respect robots.txt</label>
+        <label class="check"><input type="checkbox" id="s-skip-lists" data-setting="RESEARCHER_SKIP_LIST_PAGES"> Skip blog &amp; list pages by default</label>
+        <label class="field small-field" style="margin-top:10px"><span>Proxy retries per blocked engine</span><input type="number" id="s-proxy-attempts" data-setting="RESEARCHER_PROXY_ATTEMPTS" min="1" max="10"></label>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Discover defaults</h2><span class="hint">what the form starts with</span></div>
+        <div class="row">
+          <label class="field small-field"><span>Results per query</span><input type="number" id="s-per-query" data-setting="RESEARCHER_DEFAULT_PER_QUERY" min="5" max="60"></label>
+          <label class="field small-field"><span>Max sites per job</span><input type="number" id="s-max-sites" data-setting="RESEARCHER_DEFAULT_MAX_SITES" min="1" max="200000"></label>
+          <label class="field small-field"><span>Pages per engine</span><input type="number" id="s-pages" data-setting="RESEARCHER_DEFAULT_PAGES" min="1" max="60"></label>
+        </div>
+        <label class="field"><span>Default engines (comma separated)</span><input type="text" id="s-engines" data-setting="RESEARCHER_DEFAULT_ENGINES" placeholder="ddg,bing,yandex,baidu,seznam"></label>
+        <label class="field small-field"><span>Default region</span>
+          <select id="s-region" data-setting="RESEARCHER_DEFAULT_REGION">
+            <option value="wt-wt">Worldwide</option>
+            <option value="us-en">United States</option>
+            <option value="uk-en">United Kingdom</option>
+            <option value="in-en">India</option>
+            <option value="de-de">Germany</option>
+            <option value="fr-fr">France</option>
+            <option value="es-es">Spain</option>
+            <option value="br-pt">Brazil</option>
+            <option value="ru-ru">Russia</option>
+            <option value="jp-jp">Japan</option>
+            <option value="cn-zh">China</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Data</h2><span class="hint" id="s-data-info">Loading…</span></div>
+      <div class="actions">
+        <button class="btn ghost" id="btn-settings-clear-jobs">Clear job history</button>
+        <button class="btn ghost" id="btn-settings-clear-dorks">Clear dork sites</button>
+        <button class="btn danger" id="btn-settings-clear-sites">Delete all sites (keep bookmarks)</button>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer class="footer">
-  <span class="mono">RESEARCHER v1.0</span>
+  <span class="mono">RESEARCHER v1.1</span>
   <span class="sep">·</span>
   <span>made by <a href="https://github.com/ovulndeveloper" target="_blank" rel="noopener noreferrer"><b>ovulndeveloper</b></a></span>
   <span class="sep">·</span>

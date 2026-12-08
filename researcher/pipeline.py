@@ -25,8 +25,11 @@ COUNTRY_BY_TLD = {
     "eu": "EU", "io": "IO", "me": "ME", "tv": "TV", "cc": "CC", "to": "TO",
 }
 
-MAX_WORKERS = int(os.environ.get("RESEARCHER_FETCH_WORKERS", "12"))
-SEARCH_WORKERS = int(os.environ.get("RESEARCHER_SEARCH_WORKERS", "8"))
+def _env_workers(name: str, default: int, hi: int) -> int:
+    try:
+        return max(1, min(hi, int(os.environ.get(name, str(default)) or default)))
+    except ValueError:
+        return default
 
 
 def _get_session():
@@ -157,7 +160,7 @@ def collect_candidates(db: Database, queries, engines, per_query, log,
     errors: list[str] = []
 
     tasks = [(engine, query) for query in queries for engine in engines]
-    with ThreadPoolExecutor(max_workers=min(SEARCH_WORKERS, max(1, len(tasks)))) as pool:
+    with ThreadPoolExecutor(max_workers=min(_env_workers("RESEARCHER_SEARCH_WORKERS", 8, 32), max(1, len(tasks)))) as pool:
         futures = {}
         started: dict[tuple[str, str], float] = {}
         for engine, query in tasks:
@@ -283,7 +286,7 @@ def run_discovery_job(db: Database, job_id: str, params: dict) -> None:
         done = 0
         statuses: dict[str, int] = {}
 
-        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        with ThreadPoolExecutor(max_workers=_env_workers("RESEARCHER_FETCH_WORKERS", 12, 64)) as pool:
             futures = {pool.submit(process_site, db, row): row["domain"] for row in candidates}
             for fut in as_completed(futures):
                 domain = futures[fut]

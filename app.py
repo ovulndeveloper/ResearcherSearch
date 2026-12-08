@@ -23,6 +23,36 @@ app.config["JSON_SORT_KEYS"] = False
 db = Database(DB_PATH)
 jobs = JobManager(db)
 
+# Panel settings persisted in SQLite. Keys are env var names so the whole bot
+# (panel, pipeline, MCP server) can share them. ("kind", default, min, max)
+SETTINGS_SPEC = {
+    "AI_ENABLED": ("flag", "1"),
+    "RESEARCHER_SEARCH_WORKERS": ("int", "8", 1, 32),
+    "RESEARCHER_FETCH_WORKERS": ("int", "12", 1, 64),
+    "RESEARCHER_PROXY_ONLY": ("flag", "0"),
+    "RESEARCHER_PROXY_ATTEMPTS": ("int", "3", 1, 10),
+    "RESEARCHER_ENGINE_FALLBACK": ("flag", "1"),
+    "RESEARCHER_FETCH_PROXY_FALLBACK": ("flag", "1"),
+    "RESPECT_ROBOTS": ("flag", "1"),
+    "RESEARCHER_SKIP_LIST_PAGES": ("flag", "1"),
+    "RESEARCHER_DEFAULT_ENGINES": ("text", "ddg,bing,yandex,baidu,seznam"),
+    "RESEARCHER_DEFAULT_PER_QUERY": ("int", "15", 5, 60),
+    "RESEARCHER_DEFAULT_MAX_SITES": ("int", "300", 1, 200000),
+    "RESEARCHER_DEFAULT_PAGES": ("int", "10", 1, 60),
+    "RESEARCHER_DEFAULT_REGION": ("text", "wt-wt"),
+}
+
+
+def _apply_saved_settings() -> None:
+    """Copy saved settings into the environment (explicit env vars win)."""
+    for key, value in db.all_settings().items():
+        if key in SETTINGS_SPEC:
+            os.environ.setdefault(key, value)
+
+
+_apply_saved_settings()
+
+
 
 def _int(value, default: int = 0, lo: int | None = None, hi: int | None = None) -> int:
     try:
@@ -53,6 +83,72 @@ def index():
 @app.get("/api/health")
 def health():
     return jsonify({"ok": True, "db": DB_PATH, "time": now_iso()})
+
+
+@app.get("/api/settings")
+def get_settings():
+    stored = db.all_settings()
+    settings = {}
+    for key, spec in SETTINGS_SPEC.items():
+        settings[key] = stored.get(key, os.environ.get(key, spec[1]))
+    size = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
+    return jsonify({
+        "settings": settings,
+        "db_path": DB_PATH,
+        "db_size": size,
+        "counts": db.data_counts(),
+    })
+
+
+@app.post("/api/settings")
+def save_settings():
+    body = request.get_json(silent=True) or {}
+    saved = {}
+    for key, raw in body.items():
+        spec = SETTINGS_SPEC.get(key)
+        if not spec:
+            continue
+        kind = spec[0]
+        value = str(raw)
+        if kind == "flag":
+            value = "1" if value.strip().lower() in ("1", "true", "on", "yes") else "0"
+        elif kind == "int":
+            value = str(_int(value, int(spec[1]), spec[2], spec[3]))
+        else:
+            value = value.strip()[:300]
+        db.set_setting(key, value)
+        os.environ[key] = value
+        saved[key] = value
+    return jsonify({"saved": saved})
+
+
+@app.get("/api/settings/backup")
+def backup_database():
+    """Consistent copy of the SQLite database (WAL included) as a download."""
+    import sqlite3
+    import tempfile
+
+    fd, path = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    try:
+        src = sqlite3.connect(DB_PATH)
+        dst = sqlite3.connect(path)
+        with dst:
+            src.backup(dst)
+        src.close()
+        dst.close()
+        with open(path, "rb") as handle:
+            data = handle.read()
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    return Response(
+        data,
+        mimetype="application/octet-stream",
+        headers={"Content-Disposition": "attachment; filename=researcher-backup.db"},
+    )
 
 
 @app.get("/api/stats")
@@ -215,7 +311,7 @@ def discover():
         "per_query": _int(body.get("per_query"), 15, 5, 60),
         "fetch": bool(body.get("fetch", True)),
         "expand": bool(body.get("expand", False)),
-        "max_sites": _int(body.get("max_sites"), 400, 1, 1500),
+        "max_sites": _int(body.get("max_sites"), 400, 1, 200000),
         "region": str(body.get("region", "wt-wt") or "wt-wt"),
         "pages": _int(body.get("pages"), 1, 1, 60),
         "domain_filter": str(body.get("domain_filter", "") or "")[:200],
@@ -235,14 +331,61 @@ def dorks():
     engines = [e for e in (body.get("engines") or ["ddg", "bing", "google"]) if e in ENGINE_LABELS]
     if not engines:
         engines = ["ddg"]
-    limit = _int(body.get("limit"), 20, 5, 60)
-    urls, errors = dork_search(query, engines, limit)
+    limit = _int(body.get("limit"), 20, 5, 100)
+    pages = _int(body.get("pages"), 1, 1, 50)
+    target = _int(body.get("target"), 0, 0, 10000)
+    region = str(body.get("region") or "wt-wt")[:12]
+    urls, errors = dork_search(query, engines, limit, region=region, pages=pages)
+    collected = len(urls)
+    if target:
+        urls = urls[:target]
     return jsonify({
         "query": query,
         "count": len(urls),
+        "collected": collected,
+        "target": target,
         "urls": urls,
         "errors": errors,
     })
+
+
+@app.route("/api/dork-sites", methods=["GET", "POST"])
+def dork_sites():
+    """Saved URLs from dork searches (Dork sites tab)."""
+    if request.method == "POST":
+        body = request.get_json(silent=True) or {}
+        text = str(body.get("text") or "")
+        dork = str(body.get("dork") or "")[:200]
+        engine = str(body.get("engine") or "")[:40]
+        added = 0
+        for line in text.replace(",", "\n").splitlines():
+            line = line.strip()
+            if not line.startswith(("http://", "https://")):
+                continue
+            host = parse_host(line)
+            if not host:
+                continue
+            if db.add_dork_site(line.split("#", 1)[0], host, dork, engine):
+                added += 1
+        return jsonify({"added": added})
+    args = request.args
+    rows, total = db.list_dork_sites(
+        q=args.get("q", "").strip(),
+        limit=_int(args.get("limit"), 50, 1, 500),
+        offset=_int(args.get("offset"), 0, 0),
+    )
+    return jsonify({"rows": rows, "total": total})
+
+
+@app.delete("/api/dork-sites/<int:dork_id>")
+def delete_dork_site(dork_id):
+    db.delete_dork_site(dork_id)
+    return jsonify({"deleted": dork_id})
+
+
+@app.post("/api/dork-sites/clear")
+def clear_dork_sites():
+    return jsonify({"deleted": db.clear_dork_sites()})
 
 
 @app.post("/api/scan")
