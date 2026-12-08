@@ -193,6 +193,13 @@ class Database:
         with self._cursor() as c:
             c.execute("DELETE FROM sites WHERE id = ?", (site_id,))
 
+    def delete_all_sites(self, keep_bookmarked: bool = True) -> int:
+        """Delete every site. Bookmarked sites are kept when keep_bookmarked is set."""
+        clause = " WHERE bookmarked = 0" if keep_bookmarked else ""
+        with self._cursor() as c:
+            cur = c.execute(f"DELETE FROM sites{clause}")
+            return max(0, cur.rowcount)
+
     def pending_sites(self, limit: int = 500, statuses: tuple[str, ...] = ("new", "failed")) -> list[dict]:
         marks = ",".join("?" for _ in statuses)
         with self._cursor() as c:
@@ -348,6 +355,13 @@ class Database:
                 j["log"] = json.loads(j.get("log") or "[]")[-20:]
                 out.append(j)
             return out
+
+    def delete_jobs(self, keep_running: bool = True) -> int:
+        """Delete job history. Running jobs are kept by default."""
+        clause = " WHERE status != 'running'" if keep_running else ""
+        with self._cursor() as c:
+            cur = c.execute(f"DELETE FROM jobs{clause}")
+            return max(0, cur.rowcount)
 
     # ------------------------------------------------------------------ engine runs
     def log_engine_run(self, engine: str, query: str, results: int, new_sites: int,

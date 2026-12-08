@@ -45,6 +45,14 @@ JUNK_PATH_PARTS = (
     "/wp-json/", "/feed/", ".rss", "javascript:", "mailto:",
 )
 
+# Blog / archive / category listing pages. They are not real content pages:
+# they only repeat links to other pages.
+LIST_PATH_PARTS = (
+    "/page/", "/paged/", "?page=", "&page=", "?paged=", "&paged=",
+    "/category/", "/categories/", "/tag/", "/tags/", "/archive/", "/archives/",
+    "/author/", "/blog/page", "/index/", "/posts?page",
+)
+
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -100,6 +108,12 @@ def is_junk(url: str) -> bool:
     if "." not in host:
         return True
     return False
+
+
+def is_list_page(url: str) -> bool:
+    """True for blog / archive / category listing pages (not real content)."""
+    low = (url or "").lower()
+    return any(part in low for part in LIST_PATH_PARTS)
 
 
 def tidy_text(text: str, limit: int = 400) -> str:

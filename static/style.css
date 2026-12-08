@@ -436,6 +436,17 @@ table.sites tbody tr:hover { background: rgba(124, 140, 255, .05); box-shadow: i
 .notes { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; display: flex; flex-direction: column; gap: 7px; }
 .notes strong { color: var(--text); }
 
+/* ------------------------------------------------------------------- dorks */
+.dork-results {
+  max-height: 420px; overflow: auto; margin: 14px 0 0; padding: 12px;
+  background: #070c12; border: 1px solid var(--line-soft); border-radius: 10px;
+  font-size: 11.5px; line-height: 1.65; color: var(--muted);
+  white-space: pre-wrap; word-break: break-all;
+}
+#dk-presets { margin: 8px 0 14px; }
+#dk-presets .chip { cursor: pointer; transition: border-color .2s, color .2s; }
+#dk-presets .chip:hover { border-color: var(--accent); color: var(--accent); }
+
 /* -------------------------------------------------------------- categories */
 .cat-list { display: flex; flex-direction: column; gap: 6px; }
 .cat-item {

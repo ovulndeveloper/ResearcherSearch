@@ -174,6 +174,21 @@ async function loadJobs() {
   }
 }
 
+async function clearJobs() {
+  if (!confirm("Delete the job history?\n\nRunning jobs are kept.")) return;
+  try {
+    const res = await api("/api/jobs", {
+      method: "DELETE",
+      body: JSON.stringify({ keep_running: true }),
+    });
+    toast(`${res.deleted} job(s) deleted`, "ok");
+    loadJobs();
+    loadStats();
+  } catch (err) {
+    toast(err.message, "err");
+  }
+}
+
 /* ------------------------------------------------------------------ engines */
 async function loadEngines() {
   try {
@@ -268,7 +283,8 @@ function filterParams(extra = {}) {
 
 async function loadSites() {
   try {
-    const params = filterParams({ limit: state.pageSize, offset: state.page * state.pageSize });
+    // Bookmarked sites live only in the Bookmarks tab.
+    const params = filterParams({ limit: state.pageSize, offset: state.page * state.pageSize, bookmarked: 0 });
     const data = await api(`/api/sites?${params}`);
     state.total = data.total;
     const body = $("#sites-body");
@@ -516,7 +532,30 @@ function bind() {
   $("#f-rank").addEventListener("change", () => { state.page = 0; loadSites(); });
 
   $("#btn-refresh").addEventListener("click", () => { loadSites(); loadStats(); });
+  $("#btn-jobs-refresh").addEventListener("click", () => { loadJobs(); loadStats(); });
+  $("#btn-jobs-clear").addEventListener("click", clearJobs);
+  $("#btn-jobs-clear-full").addEventListener("click", clearJobs);
   $("#btn-reclassify").addEventListener("click", () => { startJob("/api/reclassify", {}, "progress", null); });
+  $("#btn-clear-sites").addEventListener("click", async () => {
+    if (!confirm("Delete all sites from the database?\n\nBookmarked sites will be kept.")) return;
+    const btn = $("#btn-clear-sites");
+    btn.disabled = true;
+    try {
+      const res = await api("/api/sites/clear", {
+        method: "POST",
+        body: JSON.stringify({ keep_bookmarks: true }),
+      });
+      toast(`${res.deleted} site(s) deleted — bookmarks kept`, "ok");
+      state.page = 0;
+      loadSites();
+      loadStats();
+      loadBookmarks();
+    } catch (err) {
+      toast(err.message, "err");
+    } finally {
+      btn.disabled = false;
+    }
+  });
   $("#prev-page").addEventListener("click", () => { if (state.page > 0) { state.page--; loadSites(); } });
   $("#next-page").addEventListener("click", () => { state.page++; loadSites(); });
 
@@ -562,7 +601,7 @@ function bind() {
     if (data) {
       $("#bm-url").value = "";
       if (!data.job_id) {
-        toast(`${data.added} bookmark(s) added`, "ok");
+        toast(`${data.added} site(s) added · ${data.bookmarked || 0} bookmark(s)`, "ok");
         loadBookmarks();
         loadSites();
       }
@@ -609,6 +648,7 @@ function bind() {
       domain_filter: $("#d-domain").value.trim(),
       fetch: $("#d-fetch").checked,
       expand: $("#d-expand").checked,
+      skip_list_pages: $("#d-skip-lists").checked,
       pages: $("#d-deep").checked ? Number($("#d-pages").value) || 10 : 1,
     });
     btn.disabled = false;
@@ -631,6 +671,73 @@ function bind() {
   $("#btn-add-manual").addEventListener("click", () => {
     $("#m-text").focus();
     $("#m-text").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  /* dork / parameter search */
+  const DORK_PRESETS = [
+    ["parameter URLs", "inurl:php?id="],
+    ["admin pages", "inurl:admin.php"],
+    ["open directories", 'intitle:"index of"'],
+    ["git config", "inurl:.git/config"],
+    ["wp-config", "inurl:wp-config.php"],
+    ["env files", 'inurl:/.env "DB_PASSWORD"'],
+    ["phpinfo", 'intitle:"phpinfo()"'],
+    ["sql dumps", 'filetype:sql "INSERT INTO"'],
+  ];
+  $("#dk-presets").innerHTML = DORK_PRESETS
+    .map(([label, dork]) => `<button class="chip" data-dork="${escapeHtml(dork)}" title="${escapeHtml(dork)}">${escapeHtml(label)}</button>`)
+    .join("");
+  $("#dk-presets").addEventListener("click", (e) => {
+    const dork = e.target.dataset.dork;
+    if (!dork) return;
+    $("#dk-query").value = dork;
+    $("#btn-dork").click();
+  });
+
+  $("#btn-dork").addEventListener("click", async () => {
+    const query = $("#dk-query").value.trim();
+    if (!query) return toast("Write a dork query.", "err");
+    const engines = $$(".dk-engine:checked").map((c) => c.value);
+    if (!engines.length) return toast("Select at least one engine.", "err");
+    const btn = $("#btn-dork");
+    const box = $("#dk-box");
+    const out = $("#dk-results");
+    btn.disabled = true;
+    box.hidden = false;
+    out.hidden = true;
+    $("#dk-title").textContent = "Searching…";
+    $("#dk-msg").textContent = `${engines.length} engine(s) in parallel`;
+    try {
+      const data = await api("/api/dorks", {
+        method: "POST",
+        body: JSON.stringify({ query, engines, limit: Number($("#dk-limit").value) || 20 }),
+      });
+      const lines = data.urls || [];
+      const errs = (data.errors || []).map((e) => `${e.engine}: ${e.error}`);
+      $("#dk-title").textContent = `${data.count} URL(s)`;
+      $("#dk-msg").textContent = errs.length ? `blocked/failed: ${errs.join(" · ")}` : "";
+      out.textContent = lines.length ? lines.join("\n") : "No results.";
+      out.hidden = false;
+      $("#btn-dork-copy").disabled = !lines.length;
+      if (lines.length) toast(`${data.count} URL(s) found`, "ok");
+      else toast("No results — try another engine or dork.", "err");
+    } catch (err) {
+      toast(err.message, "err");
+      box.hidden = true;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("#btn-dork-copy").addEventListener("click", async () => {
+    const text = $("#dk-results").textContent || "";
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Results copied", "ok");
+    } catch {
+      toast("Copy failed — select the text manually.", "err");
+    }
   });
 
   /* engine check */

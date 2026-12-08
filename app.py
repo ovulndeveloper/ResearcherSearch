@@ -10,7 +10,7 @@ import os
 from flask import Flask, Response, jsonify, render_template, request
 
 from researcher.db import Database
-from researcher.discover import ENGINE_LABELS
+from researcher.discover import ENGINE_LABELS, dork_search
 from researcher.pipeline import JobManager
 from researcher.proxies import get_pool
 from researcher.util import now_iso, parse_host, split_domain
@@ -154,6 +154,16 @@ def delete_site(site_id):
     return jsonify({"deleted": site_id})
 
 
+@app.post("/api/sites/clear")
+def clear_sites():
+    """Delete all sites. Bookmarks are kept unless keep_bookmarks is false."""
+    body = request.get_json(silent=True) or {}
+    keep = body.get("keep_bookmarks", True)
+    keep = True if keep is None else bool(keep)
+    deleted = db.delete_all_sites(keep_bookmarked=keep)
+    return jsonify({"deleted": deleted, "kept_bookmarks": keep})
+
+
 @app.post("/api/sites")
 def add_sites():
     """Manually add domains or URLs (one per line)."""
@@ -162,6 +172,7 @@ def add_sites():
     should_scan = bool(body.get("scan", True))
     mark_bookmark = bool(body.get("bookmark", False))
     added = 0
+    bookmarked = 0
     ids = []
     for line in text.replace(",", "\n").splitlines():
         line = line.strip()
@@ -174,16 +185,20 @@ def add_sites():
         url = line if line.startswith(("http://", "https://")) else f"https://{host}"
         is_new = db.add_site(host, root, url, "manual", "")
         row = db.get_site_by_domain(host)
-        if row and mark_bookmark:
+        if not row:
+            continue
+        if mark_bookmark and not row["bookmarked"]:
             db.update_site(host, bookmarked=1)
+            bookmarked += 1
         if is_new:
             added += 1
-            if row:
-                ids.append(row["id"])
+        # Also refresh sites that already existed when the user asked to scan.
+        if should_scan and row["id"] not in ids:
+            ids.append(row["id"])
     job_id = None
     if should_scan and ids:
         job_id = jobs.start_rescan(ids[:200])
-    return jsonify({"added": added, "job_id": job_id})
+    return jsonify({"added": added, "bookmarked": bookmarked, "job_id": job_id})
 
 
 @app.post("/api/discover")
@@ -204,9 +219,30 @@ def discover():
         "region": str(body.get("region", "wt-wt") or "wt-wt"),
         "pages": _int(body.get("pages"), 1, 1, 60),
         "domain_filter": str(body.get("domain_filter", "") or "")[:200],
+        "skip_list_pages": bool(body.get("skip_list_pages", False)),
     }
     job_id = jobs.start_discovery(params)
     return jsonify({"job_id": job_id})
+
+
+@app.post("/api/dorks")
+def dorks():
+    """Run a dork query (inurl:, intitle:, filetype:...) on several engines at once."""
+    body = request.get_json(silent=True) or {}
+    query = str(body.get("query") or "").strip()
+    if not query:
+        return jsonify({"error": "query required"}), 400
+    engines = [e for e in (body.get("engines") or ["ddg", "bing", "google"]) if e in ENGINE_LABELS]
+    if not engines:
+        engines = ["ddg"]
+    limit = _int(body.get("limit"), 20, 5, 60)
+    urls, errors = dork_search(query, engines, limit)
+    return jsonify({
+        "query": query,
+        "count": len(urls),
+        "urls": urls,
+        "errors": errors,
+    })
 
 
 @app.post("/api/scan")
@@ -334,6 +370,16 @@ def get_job(job_id):
     if not job:
         return jsonify({"error": "not found"}), 404
     return jsonify(job)
+
+
+@app.delete("/api/jobs")
+def clear_jobs():
+    """Delete the job history. Running jobs are kept unless keep_running is false."""
+    body = request.get_json(silent=True) or {}
+    keep = body.get("keep_running", True)
+    keep = True if keep is None else bool(keep)
+    deleted = db.delete_jobs(keep_running=keep)
+    return jsonify({"deleted": deleted, "kept_running": keep})
 
 
 @app.route("/api/categories", methods=["GET", "POST"])

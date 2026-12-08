@@ -56,7 +56,12 @@
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Recent jobs</h2><button class="btn ghost small" onclick="App.loadJobs()">Refresh</button></div>
+      <div class="card-head"><h2>Recent jobs</h2>
+        <div class="row-actions">
+          <button class="btn ghost small" id="btn-jobs-refresh">Refresh</button>
+          <button class="btn danger small" id="btn-jobs-clear" title="Delete the job history. Running jobs are kept.">Clear</button>
+        </div>
+      </div>
       <div id="jobs-list" class="jobs"><p class="empty">No jobs yet.</p></div>
     </div>
   </section>
@@ -92,6 +97,7 @@
         </label>
         <button class="btn ghost small" id="btn-export">Export CSV</button>
         <button class="btn ghost small" id="btn-reclassify" title="Detect categories again for sites that have none">Re-classify</button>
+        <button class="btn danger small" id="btn-clear-sites" title="Delete all sites from the database. Bookmarked sites are always kept.">Clear all</button>
         <button class="btn ghost small" id="btn-refresh">Refresh</button>
       </div>
 
@@ -211,6 +217,7 @@ security tools"></textarea>
         <p class="hint" style="margin-top:-4px">Domain filter: <code>.ir</code> keeps only Iranian domains, <code>.com</code> only .com, <code>example.org</code> keeps that site and its subdomains. To find domains under a TLD, select <b>URLScan</b> and use <code>.ir</code> as the query.</p>
 
         <label class="check"><input type="checkbox" id="d-fetch" checked> Fetch each page, extract tagline &amp; classify</label>
+        <label class="check"><input type="checkbox" id="d-skip-lists" checked> Skip blog &amp; list pages (keep real content only)</label>
         <label class="check"><input type="checkbox" id="d-expand"> Expand queries with category words (forum, directory, shop…)</label>
         <div class="row">
           <label class="check"><input type="checkbox" id="d-deep"> Deep search (paginate results)</label>
@@ -250,8 +257,49 @@ another-domain.net"></textarea>
       </div>
     </div>
 
+    <div class="card" id="dork-card">
+      <div class="card-head"><h2>Dork / parameter search</h2><span class="hint">find URLs by pattern — no domain needed</span></div>
+      <p class="hint" style="margin-top:-4px">
+        Search for exposed endpoints and misconfigurations with dork operators:
+        <code>inurl:php?id=</code>, <code>intitle:"index of"</code>, <code>filetype:sql</code>, <code>site:example.com</code>.
+        Results are full URLs, kept in the browser only — nothing is saved to the database.
+      </p>
+      <label class="field"><span>Dork query</span>
+        <input type="text" id="dk-query" placeholder='inurl:php?id=   ·   intitle:"index of"   ·   filetype:sql "INSERT INTO"'>
+      </label>
+      <div class="chips" id="dk-presets"></div>
+      <div class="field">
+        <span>Search engines</span>
+        <div class="engine-grid">
+          <label class="check"><input type="checkbox" class="dk-engine" value="ddg" checked> DuckDuckGo</label>
+          <label class="check"><input type="checkbox" class="dk-engine" value="bing" checked> Bing</label>
+          <label class="check"><input type="checkbox" class="dk-engine" value="google" checked> Google</label>
+          <label class="check"><input type="checkbox" class="dk-engine" value="yandex"> Yandex</label>
+          <label class="check"><input type="checkbox" class="dk-engine" value="mojeek"> Mojeek</label>
+          <label class="check"><input type="checkbox" class="dk-engine" value="brave"> Brave</label>
+        </div>
+      </div>
+      <div class="row">
+        <label class="field small-field"><span>Results per engine</span><input type="number" id="dk-limit" value="20" min="5" max="60"></label>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btn-dork">Search dorks</button>
+        <button class="btn ghost" id="btn-dork-copy" disabled>Copy results</button>
+      </div>
+      <div class="progress-box" id="dk-box" hidden>
+        <div class="progress-head"><strong id="dk-title">Searching…</strong><span id="dk-pct"></span></div>
+        <p class="hint" id="dk-msg"></p>
+      </div>
+      <pre id="dk-results" class="dork-results" hidden></pre>
+    </div>
+
     <div class="card">
-      <div class="card-head"><h2>Job history</h2><span class="hint">latest 20</span></div>
+      <div class="card-head"><h2>Job history</h2>
+        <div class="row-actions">
+          <span class="hint">latest 20</span>
+          <button class="btn danger small" id="btn-jobs-clear-full" title="Delete the job history. Running jobs are kept.">Clear</button>
+        </div>
+      </div>
       <div id="jobs-full" class="jobs"><p class="empty">No jobs yet.</p></div>
     </div>
   </section>
@@ -377,7 +425,7 @@ another-domain.net"></textarea>
   <span>made by <a href="https://github.com/ovulndeveloper" target="_blank" rel="noopener noreferrer"><b>ovulndeveloper</b></a></span>
   <span class="sep">·</span>
   <a href="https://github.com/ovulndeveloper/ResearcherSearch" target="_blank" rel="noopener noreferrer">GitHub</a>
-  <span class="made">18 engines · worldwide · local-first</span>
+  <span class="made">21 engines · worldwide · local-first</span>
 </footer>
 
 <!-- ================================ DRAWER ================================= -->

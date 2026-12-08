@@ -1,15 +1,17 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="Researcher - find websites, classify them, rank them" width="100%">
+# 🔎 Researcher
 
-A local **website research bot** for cybersecurity work: it searches **18 engines**,
+<samp>FIND WEBSITES · CLASSIFY THEM · RANK THEM</samp>
+
+A local **website research bot** for cybersecurity work: it searches **21 engines**,
 fetches every page, extracts taglines, auto-detects categories, ranks each site
 0–100 and stores everything in SQLite — with a dark web panel and a full CLI.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Flask-3.x-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)](https://sqlite.org/)
-[![Engines](https://img.shields.io/badge/Search%20engines-18-f59e0b)]()
+[![Engines](https://img.shields.io/badge/Search%20engines-21-f59e0b)]()
 [![Deep search](https://img.shields.io/badge/Deep%20search-60%20pages-f97316)]()
 [![Proxy pool](https://img.shields.io/badge/Proxy%20pool-auto%20refresh-8b5cf6)]()
 [![Bookmarks](https://img.shields.io/badge/Bookmarks-seen%20tracking-3b82f6)]()
@@ -26,7 +28,7 @@ fetches every page, extracts taglines, auto-detects categories, ranks each site
 
 | | Feature |
 |---|---|
-| 🌍 | **18 search engines** — worldwide, multilingual, plus certificate transparency (`crt.sh`) |
+| 🌍 | **21 search engines** — worldwide, multilingual, plus certificate transparency (`crt.sh`) |
 | 🕳 | **Deep search** — paginate up to **60 result pages per engine**, deduplicated |
 | 🎯 | **Domain / TLD filter** — `.ir`, `.com`, `.cz, .sk`, `example.org` … |
 | 🛰 | **URLScan source** — find every domain under a TLD from public scan data |
@@ -52,7 +54,7 @@ fetches every page, extracts taglines, auto-detects categories, ranks each site
   <img src="docs/screenshots/discover.jpg" alt="Discover" width="49%">
   <img src="docs/screenshots/engines.jpg" alt="Engines and proxy pool" width="49%">
 </p>
-<p align="center"><sub><b>Discover</b> · deep search, domain/TLD filter, 18 engines &nbsp;|&nbsp; <b>Engines</b> · per-engine totals and the proxy pool</sub></p>
+<p align="center"><sub><b>Discover</b> · deep search, domain/TLD filter, 21 engines &nbsp;|&nbsp; <b>Engines</b> · per-engine totals and the proxy pool</sub></p>
 
 <p align="center">
   <img src="docs/screenshots/bookmarks.jpg" alt="Bookmarks" width="49%">
@@ -139,11 +141,21 @@ Click any row in Sites:
 
 ---
 
+## 🔎 Dork / parameter search
+
+The **Discover → Dork / parameter search** box searches by pattern, no domain needed. It runs the query on several engines **in parallel** and returns the full result URLs (query strings kept) — nothing is saved to the database.
+
+Presets included: `inurl:php?id=`, `inurl:admin.php`, `intitle:"index of"`, `inurl:.git/config`, `inurl:wp-config.php`, `inurl:/.env`, `intitle:"phpinfo()"`, `filetype:sql`.
+
+This is for authorized security research: finding exposed endpoints and misconfigurations on systems you are allowed to test. It is not a tool for collecting personal information about people — do not use it to dox anyone.
+
+---
+
 ## ⚙️ How it works
 
 ```mermaid
 flowchart LR
-  Q[Queries] --> E[18 engines]
+  Q[Queries] --> E[21 engines]
   E --> U[Result URLs]
   U --> J[Dedupe + junk filter]
   U --> T[Domain / TLD filter]
@@ -257,6 +269,9 @@ Category interest is highest for **CTF (16)**, **forum / directory (14)**, **pas
 | MWMBL | small web | community index |
 | URLScan | domain data | search public scans by domain/TLD |
 | crt.sh | certificates | keyword search in certificate names |
+| Common Crawl | web index | the raw crawl of the whole web — finds sites search engines delist |
+| Wayback Machine | archive | archived pages, including sites that are dead or blocked today |
+| Ahmia | onion | Tor hidden services that never appear in normal search |
 
 **Engines that rarely block:** Wiby, Search My Site, MWMBL and URLScan.
 
@@ -309,6 +324,55 @@ The panel downloads **16 public lists in parallel** and tests them **400+ at a t
 - HTTP and SOCKS5 lists are merged round-robin.
 
 Free proxies are untrusted and slow — expect ~5–15% to be alive, and they die fast. Use them for search discovery only; prefer your own proxies for anything sensitive. `proxies.txt` and `proxies.json` may contain credentials and are git-ignored.
+
+---
+
+## 🤖 AI agents (MCP)
+
+The bot ships a small MCP server (`mcp_server.py`, stdlib only) so AI agents can use its search directly. Tools exposed:
+
+| Tool | What the AI can do |
+|---|---|
+| `search_web` | Search with any of the 21 sources (`query`, `engine`, `limit`, `pages`) |
+| `discover_sites` | Search several engines for a topic and save new domains into the database |
+| `dork_search` | Run `inurl:` / `intitle:` / `filetype:` dorks and get full URLs back |
+| `list_sites` | Query the stored sites (text, category, status, min rank) |
+| `site_stats` | Totals, categories, languages and sources |
+
+### OpenCode
+
+Add to `opencode.json` (project) or `~/.config/opencode/opencode.json` (global):
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "researcher": {
+        "type": "local",
+        "command": ["python", "C:\\path\\to\\ResearcherSearch\\mcp_server.py"],
+        "protocol": "legacy"
+      }
+    }
+  }
+}
+```
+
+Or with the CLI: `opencode mcp add researcher -- python C:\path\to\ResearcherSearch\mcp_server.py`
+
+Then just ask: *"Use researcher to search for Iranian cyber forums"*.
+
+### Codex
+
+Add to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.researcher]
+command = "python"
+args = ["C:\\path\\to\\ResearcherSearch\\mcp_server.py"]
+```
+
+Use `RESEARCHER_DB` in the server environment if you want the AI to read a different database than the panel.
 
 ---
 
@@ -373,6 +437,8 @@ Use `--db path\to\file.db` to select another database.
 | `RESEARCHER_PROXY_REFRESH_MIN` | `30` | minutes between automatic pool checks |
 | `RESEARCHER_PROXY_MAX_FAILS` | `2` | failed checks before a proxy is removed |
 | `RESEARCHER_ENGINE_FALLBACK` | `1` | fall back to a compatible engine |
+| `RESEARCHER_SEARCH_WORKERS` | `8` | engines searched in parallel |
+| `RESEARCHER_FETCH_WORKERS` | `12` | pages fetched in parallel |
 | `RESEARCHER_FETCH_PROXY_FALLBACK` | `1` | retry blocked pages through a proxy |
 | `RESEARCHER_FETCH_PROXY_ALWAYS` | `0` | crawl every page through a proxy |
 | `CRT_TIMEOUT` | `25` | crt.sh timeout (seconds) |
@@ -385,12 +451,13 @@ Use `--db path\to\file.db` to select another database.
 ResearcherSearch/
 ├─ app.py                  Flask panel + JSON API
 ├─ cli.py                  headless commands
+├─ mcp_server.py           MCP server for AI agents (OpenCode, Codex...)
 ├─ run.bat                 one-click start (Windows)
 ├─ run.sh                  one-click start (Linux / macOS)
 ├─ requirements.txt
 ├─ researcher/
 │  ├─ db.py                SQLite schema, queries, stats, migrations
-│  ├─ discover.py          18 engines + crt.sh + proxy failover + fallbacks
+│  ├─ discover.py          21 engines + crt.sh + proxy failover + fallbacks
 │  ├─ fetch.py             HTTP client, robots.txt, retries, TLS fallback
 │  ├─ proxies.py           proxy pool, rotation, health, public list fetch
 │  ├─ extract.py           tagline/title/language/signals extraction

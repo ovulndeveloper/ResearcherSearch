@@ -13,9 +13,11 @@ silently returning zero results.
 from __future__ import annotations
 
 import base64
+import json
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -23,7 +25,7 @@ from bs4 import BeautifulSoup
 
 from .fetch import USER_AGENTS, session_for_proxy
 from .proxies import get_pool
-from .util import is_junk, parse_host
+from .util import JUNK_HOSTS, is_junk, parse_host, split_domain
 
 try:  # optional but strongly recommended
     from ddgs import DDGS
@@ -57,6 +59,9 @@ ENGINE_LABELS = {
     "mwmbl": "MWMBL",
     "urlscan": "URLScan (domain/TLD)",
     "crt": "crt.sh (certificates)",
+    "commoncrawl": "Common Crawl (all web)",
+    "wayback": "Wayback Machine (archive)",
+    "ahmia": "Ahmia (onion / dark web)",
 }
 
 DDGS_BACKEND = {
@@ -801,6 +806,159 @@ def search_crt(session: requests.Session, query: str, limit: int, region: str = 
     return urls, ""
 
 
+def _target_from_query(query: str) -> str:
+    """Pull a domain or TLD out of a query string ('' when there is none)."""
+    text = (query or "").strip().lower()
+    match = re.search(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", text)
+    if match:
+        return match.group(0)
+    match = re.search(r"\.([a-z]{2,})\b", text)
+    return match.group(1) if match else ""
+
+
+_CC_INDEX_CACHE: dict[str, str] = {}
+
+
+def _commoncrawl_index(session: requests.Session) -> str:
+    """Newest Common Crawl index API URL (cached for the process)."""
+    if _CC_INDEX_CACHE.get("url"):
+        return _CC_INDEX_CACHE["url"]
+    try:
+        resp = session.get("https://index.commoncrawl.org/collinfo.json",
+                           headers=_headers(), timeout=20)
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, list) and data:
+                url = str(data[0].get("cdx-api") or "")
+                if url:
+                    _CC_INDEX_CACHE["url"] = url
+                    return url
+    except (requests.RequestException, ValueError):
+        pass
+    return ""
+
+
+def search_commoncrawl(session: requests.Session, query: str, limit: int, region: str = "",
+                       proxy: str = "", page: int = 0) -> tuple[list[str], str]:
+    """Common Crawl: the raw web index, including sites search engines delist."""
+    target = _target_from_query(query)
+    if not target:
+        return [], "commoncrawl: write a domain/TLD (.ir, example.com)"
+    index_url = _commoncrawl_index(session)
+    if not index_url:
+        return [], "commoncrawl: index list unreachable"
+    limit = max(1, min(600, limit))
+    params = {"output": "json", "fl": "url", "limit": limit}
+    if "." in target:
+        params["url"] = target
+        params["matchType"] = "domain"
+    else:
+        params["url"] = f"*.{target}"
+    try:
+        resp = session.get(index_url, params=params, headers=_headers(), timeout=45)
+    except requests.RequestException as exc:
+        return [], f"commoncrawl: {str(exc)[:90]}"
+    if resp.status_code == 404:
+        return [], "commoncrawl: no captures"
+    if resp.status_code in (403, 429):
+        return [], _blocked("commoncrawl", f"HTTP {resp.status_code}")
+    if resp.status_code != 200:
+        return [], f"commoncrawl: HTTP {resp.status_code}"
+    urls, seen = [], set()
+    for line in resp.text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        host = parse_host(str(row.get("url") or ""))
+        if host and host not in seen:
+            seen.add(host)
+            urls.append(f"https://{host}")
+            if len(urls) >= limit:
+                break
+    return urls, ("" if urls else "commoncrawl: no results")
+
+
+def search_wayback(session: requests.Session, query: str, limit: int, region: str = "",
+                   proxy: str = "", page: int = 0) -> tuple[list[str], str]:
+    """Wayback Machine: archived pages, including sites that vanished from search."""
+    target = _target_from_query(query)
+    if not target:
+        return [], "wayback: write a domain/TLD (.ir, example.com)"
+    limit = max(1, min(600, limit))
+    params = {
+        "output": "json",
+        "fl": "original",
+        "collapse": "urlkey",
+        "filter": "statuscode:200",
+        "limit": limit,
+    }
+    if "." in target:
+        params["url"] = target
+        params["matchType"] = "domain"
+    else:
+        params["url"] = f"*.{target}"
+    try:
+        resp = session.get("https://web.archive.org/cdx/search/cdx", params=params,
+                           headers=_headers(), timeout=45)
+    except requests.RequestException as exc:
+        return [], f"wayback: {str(exc)[:90]}"
+    if resp.status_code in (403, 429):
+        return [], _blocked("wayback", f"HTTP {resp.status_code}")
+    if resp.status_code != 200:
+        return [], f"wayback: HTTP {resp.status_code}"
+    try:
+        rows = resp.json()
+    except ValueError:
+        return [], "wayback: invalid JSON"
+    urls, seen = [], set()
+    for row in rows:
+        url = row[0] if isinstance(row, list) and row else ""
+        host = parse_host(str(url))
+        if host and host not in seen:
+            seen.add(host)
+            urls.append(f"https://{host}")
+            if len(urls) >= limit:
+                break
+    return urls, ("" if urls else "wayback: no results")
+
+
+def search_ahmia(session: requests.Session, query: str, limit: int, region: str = "",
+                 proxy: str = "", page: int = 0) -> tuple[list[str], str]:
+    """Ahmia: Tor onion index - sites blocked from the normal web search."""
+    try:
+        resp = session.get("https://ahmia.fi/search/", params={"q": query},
+                           headers=_headers(), timeout=25)
+    except requests.RequestException as exc:
+        return [], f"ahmia: {str(exc)[:90]}"
+    if resp.status_code in (403, 429):
+        return [], _blocked("ahmia", f"HTTP {resp.status_code}")
+    if resp.status_code != 200:
+        return [], f"ahmia: HTTP {resp.status_code}"
+    soup = BeautifulSoup(resp.text, "html.parser")
+    urls, seen = [], set()
+    for a in soup.select("a[href]"):
+        href = (a.get("href") or "").strip()
+        if ".onion" not in href:
+            continue
+        if not href.startswith("http"):
+            href = "http://" + href.lstrip("/")
+        if href in seen:
+            continue
+        seen.add(href)
+        urls.append(href)
+        if len(urls) >= limit:
+            break
+    if urls:
+        return urls, ""
+    if _looks_blocked(resp.text, resp.status_code):
+        return [], _blocked("ahmia", "browser check")
+    return [], "ahmia: no results"
+
+
 SEARCHERS = {
     "ddg": search_ddg,
     "bing": search_bing,
@@ -820,6 +978,9 @@ SEARCHERS = {
     "mwmbl": search_mwmbl,
     "urlscan": search_urlscan,
     "crt": search_crt,
+    "commoncrawl": search_commoncrawl,
+    "wayback": search_wayback,
+    "ahmia": search_ahmia,
 }
 
 # When an engine is blocked by a bot wall, query a compatible engine instead so
@@ -854,7 +1015,8 @@ def search(engine: str, query: str, limit: int, session: requests.Session | None
         return [], f"{engine}: {str(exc)[:100]}"
 
 
-BATCHED_ENGINES = frozenset({"ddg", "bing", "google", "yahoo", "yandex", "mojeek", "urlscan"})
+BATCHED_ENGINES = frozenset({"ddg", "bing", "google", "yahoo", "yandex", "mojeek", "urlscan",
+                            "commoncrawl", "wayback"})
 
 
 def _deep_collect(engine: str, fn, session, query: str, limit: int, region: str,
@@ -987,3 +1149,88 @@ def dedupe_domains(domains: list[tuple[str, str]]) -> list[tuple[str, str]]:
 # Backwards-compatible alias (older imports used ``dedupe``).
 def dedupe(domains: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return dedupe_domains(domains)
+
+
+# ------------------------------------------------------------------ dorks
+# Query patterns security researchers use to find exposed endpoints and
+# misconfigurations: inurl:, intitle:, intext:, filetype:, ext:, site:.
+DORK_PRESETS = [
+    ("parameter URLs", "inurl:php?id="),
+    ("admin pages", "inurl:admin.php"),
+    ("open directories", 'intitle:"index of"'),
+    ("git config", "inurl:.git/config"),
+    ("wp-config", "inurl:wp-config.php"),
+    ("env files", 'inurl:/.env "DB_PASSWORD"'),
+    ("phpinfo", 'intitle:"phpinfo()"'),
+    ("sql dumps", 'filetype:sql "INSERT INTO"'),
+]
+
+_DORK_ENGINE_HOSTS = {
+    "ddg": "duckduckgo.com", "bing": "bing.com", "google": "google.",
+    "yahoo": "yahoo.com", "yandex": "yandex.", "baidu": "baidu.com",
+    "mojeek": "mojeek.com", "seznam": "seznam.cz", "brave": "search.brave.com",
+    "ecosia": "ecosia.org", "yep": "yep.com", "marginalia": "marginalia.nu",
+    "wiby": "wiby.me", "searchmysite": "searchmysite.net", "mwmbl": "mwmbl.org",
+    "searx": "searx", "urlscan": "urlscan.io", "crt": "crt.sh",
+    "commoncrawl": "commoncrawl.org", "wayback": "archive.org", "ahmia": "ahmia.fi",
+}
+
+
+def _dork_keep(url: str, engine: str) -> bool:
+    """Keep full result URLs (with query strings) but drop engine self-links."""
+    low = (url or "").strip().lower()
+    if not low.startswith(("http://", "https://")):
+        return False
+    host = parse_host(low)
+    if not host or "." not in host:
+        return False
+    root, _suffix = split_domain(host)
+    if root in JUNK_HOSTS:
+        return False
+    own = _DORK_ENGINE_HOSTS.get(engine, "")
+    if own and own in host:
+        return False
+    return True
+
+
+def dork_search(query: str, engines: list[str], limit: int = 20,
+                region: str = "wt-wt") -> tuple[list[str], list[dict]]:
+    """Run one dork query on several engines at once, keeping full URLs.
+
+    Unlike ``collect_candidates`` this stores nothing and de-duplicates by full
+    URL, not by host: a dork such as ``inurl:php?id=`` returns many pages on
+    many hosts, and the exact URL is the interesting part.
+
+    Returns ``(urls, errors)`` where errors is a list of
+    ``{"engine": ..., "error": ...}``.
+    """
+    query = (query or "").strip()
+    if not query:
+        return [], []
+    engines = [e for e in engines if e in SEARCHERS] or ["ddg"]
+    limit = max(1, min(60, int(limit or 20)))
+    urls: list[str] = []
+    seen: set[str] = set()
+    errors: list[dict] = []
+
+    def run(engine: str):
+        return engine, search(engine, query, limit, region=region)
+
+    with ThreadPoolExecutor(max_workers=min(8, max(1, len(engines)))) as pool:
+        futures = [pool.submit(run, engine) for engine in engines]
+        for fut in as_completed(futures):
+            try:
+                engine, (found, err) = fut.result()
+            except Exception as exc:  # pragma: no cover - network dependent
+                errors.append({"engine": "?", "error": str(exc)[:120]})
+                continue
+            if err and not found:
+                errors.append({"engine": engine, "error": err})
+                continue
+            for url in found:
+                key = url.split("#", 1)[0].rstrip("/").lower()
+                if key in seen or not _dork_keep(url, engine):
+                    continue
+                seen.add(key)
+                urls.append(url)
+    return urls, errors

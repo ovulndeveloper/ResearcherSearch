@@ -15,7 +15,7 @@ from .discover import SEARCHERS, expand_keywords, search_with_failover
 from .extract import extract, signals_json
 from .fetch import fetch, resolve_ip, robots_allowed, session_for_proxy
 from .proxies import fetch_public_proxies, get_pool, test_proxy
-from .util import is_junk, parse_host, split_domain
+from .util import is_junk, is_list_page, parse_host, split_domain
 
 COUNTRY_BY_TLD = {
     "us": "US", "uk": "GB", "de": "DE", "fr": "FR", "nl": "NL", "ru": "RU",
@@ -25,7 +25,8 @@ COUNTRY_BY_TLD = {
     "eu": "EU", "io": "IO", "me": "ME", "tv": "TV", "cc": "CC", "to": "TO",
 }
 
-MAX_WORKERS = 8
+MAX_WORKERS = int(os.environ.get("RESEARCHER_FETCH_WORKERS", "12"))
+SEARCH_WORKERS = int(os.environ.get("RESEARCHER_SEARCH_WORKERS", "8"))
 
 
 def _get_session():
@@ -142,7 +143,8 @@ def _host_allowed(host: str, suffixes: list[str]) -> bool:
 
 def collect_candidates(db: Database, queries, engines, per_query, log,
                        region: str = "", job_id: str = "", on_progress=None,
-                       pages: int = 1, domain_filter: str = "") -> list[dict]:
+                       pages: int = 1, domain_filter: str = "",
+                       skip_list_pages: bool = False) -> list[dict]:
     """Run search engines, insert new domains and record per-engine run stats."""
     if not queries:
         return []
@@ -155,7 +157,7 @@ def collect_candidates(db: Database, queries, engines, per_query, log,
     errors: list[str] = []
 
     tasks = [(engine, query) for query in queries for engine in engines]
-    with ThreadPoolExecutor(max_workers=min(4, max(1, len(tasks)))) as pool:
+    with ThreadPoolExecutor(max_workers=min(SEARCH_WORKERS, max(1, len(tasks)))) as pool:
         futures = {}
         started: dict[tuple[str, str], float] = {}
         for engine, query in tasks:
@@ -174,6 +176,8 @@ def collect_candidates(db: Database, queries, engines, per_query, log,
             for url in urls:
                 host = parse_host(url)
                 if not host or is_junk(url) or not _host_allowed(host, suffixes):
+                    continue
+                if skip_list_pages and is_list_page(url):
                     continue
                 found.append((url, host, engine, query))
                 kept += 1
@@ -246,7 +250,8 @@ def run_discovery_job(db: Database, job_id: str, params: dict) -> None:
         fresh = collect_candidates(db, queries, engines, per_query, log,
                                    region=str(params.get("region", "wt-wt")),
                                    job_id=job_id, pages=pages,
-                                   domain_filter=domain_filter)
+                                   domain_filter=domain_filter,
+                                   skip_list_pages=bool(params.get("skip_list_pages", False)))
         fresh = fresh[:max_sites]
         candidates = list(fresh)
 
